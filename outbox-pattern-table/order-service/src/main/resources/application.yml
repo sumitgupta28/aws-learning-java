@@ -1,0 +1,35 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: order-service
+  cloud:
+    aws:
+      endpoint: http://localhost:4566   # Floci; remove for real AWS
+      region:
+        static: us-east-1
+      credentials:
+        access-key: test
+        secret-key: test
+
+app:
+  tables:                                # created by ../terraform
+    orders: orders
+    outbox-events: outbox_events
+    processed-events: processed_events
+  sqs:
+    payment-queue: from-order-to-payment-queue
+  outbox:
+    poll-interval: 5s
+    max-attempts: 3
+    retry-delay: 60s
+    shard-count: 4
+    sent-ttl: 1d
+    page-size: 100
+
+logging:
+  level:
+    root: INFO
+    com.example.outbox: DEBUG
+    software.amazon.awssdk: WARN

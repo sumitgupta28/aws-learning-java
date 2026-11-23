@@ -7,6 +7,17 @@ file-upload-demo/backend/.gradle/
 file-upload-demo/frontend/node_modules/
 file-upload-demo/frontend/dist/
 
+# outbox-pattern-table (order-service/ and frontend/ also have their own .gitignore)
+outbox-pattern-table/order-service/build/
+outbox-pattern-table/order-service/.gradle/
+outbox-pattern-table/frontend/node_modules/
+outbox-pattern-table/frontend/dist/
+
+# Terraform (local Floci state; the provider lock file is committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+
 # IDE / OS
 .idea/
 *.iml
