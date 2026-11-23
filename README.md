@@ -24,8 +24,8 @@ Every file lands in bucket `file-upload-demo` under a prefix matching its method
 
 ## Stack
 
-- **backend/** — Java 21, Spring Boot 3.5, Gradle (Kotlin DSL), AWS SDK v2
-- **frontend/** — React 19 + TypeScript + Vite, axios (upload progress)
+- **file-upload-demo/backend/** — Java 21, Spring Boot 3.5, Gradle (Kotlin DSL), AWS SDK v2
+- **file-upload-demo/frontend/** — React 19 + TypeScript + Vite, axios (upload progress)
 - **S3** — Floci local AWS emulator at `http://localhost:4566`
 
 ## Prerequisites
@@ -40,11 +40,11 @@ Every file lands in bucket `file-upload-demo` under a prefix matching its method
 
 ```bash
 # 1. Backend (creates bucket + CORS rule on startup if missing)
-cd backend
+cd file-upload-demo/backend
 ./gradlew bootRun
 
 # 2. Frontend (separate terminal)
-cd frontend
+cd file-upload-demo/frontend
 npm install
 npm run dev
 ```
@@ -98,7 +98,7 @@ curl -H 'Content-Type: application/json' -d "{\"key\":\"$(echo $R | jq -r .key)\
   http://localhost:8080/api/uploads/presigned/confirm
 ```
 
-## Configuration (`backend/src/main/resources/application.yml`)
+## Configuration (`file-upload-demo/backend/src/main/resources/application.yml`)
 
 | Property | Default | Notes |
 |---|---|---|
@@ -110,13 +110,13 @@ curl -H 'Content-Type: application/json' -d "{\"key\":\"$(echo $R | jq -r .key)\
 | `app.chunk.temp-dir` | `${java.io.tmpdir}/file-upload-demo/chunks` | Chunk staging area |
 | `spring.servlet.multipart.max-file-size` | `200MB` | Multipart limit |
 
-`scripts/setup-s3.sh` creates the bucket + CORS manually if you turn `init-bucket` off.
+`file-upload-demo/scripts/setup-s3.sh` creates the bucket + CORS manually if you turn `init-bucket` off.
 
 ## Tests
 
 ```bash
-cd backend && ./gradlew test   # unit + WebMvc + end-to-end IT (Testcontainers Floci; needs Docker)
-cd frontend && npm test        # Vitest
+cd file-upload-demo/backend && ./gradlew test   # unit + WebMvc + end-to-end IT (Testcontainers Floci; needs Docker)
+cd file-upload-demo/frontend && npm test        # Vitest
 ```
 
 ## Demo limitations

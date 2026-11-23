@@ -1,11 +1,11 @@
 # Backend
-backend/build/
-backend/.gradle/
+file-upload-demo/backend/build/
+file-upload-demo/backend/.gradle/
 *.class
 
 # Frontend
-frontend/node_modules/
-frontend/dist/
+file-upload-demo/frontend/node_modules/
+file-upload-demo/frontend/dist/
 
 # IDE / OS
 .idea/
