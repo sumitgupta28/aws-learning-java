@@ -1,6 +1,6 @@
 # Backend
-file-upload-demo/backend/build/
-file-upload-demo/backend/.gradle/
+file-upload-demo/file-upload-demo/build/
+file-upload-demo/file-upload-demo/.gradle/
 *.class
 
 # Frontend
