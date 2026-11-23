@@ -1,0 +1,31 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: file-upload-demo
+
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
+
+app:
+  s3:
+    bucket: file-upload-demo
+    endpoint: http://localhost:4566   # Floci; leave blank for real AWS
+    region: us-east-1
+    access-key: test
+    secret-key: test
+    presign-expiry: 15m
+    init-bucket: true
+    cors-origins:
+      - http://localhost:5173
+  chunk:
+    temp-dir: ${java.io.tmpdir}/file-upload-demo/chunks
+
+logging:
+  level:
+    root: INFO
+    com.example.upload: DEBUG   # per-chunk / per-request details; set to INFO to keep only lifecycle events
+    software.amazon.awssdk: WARN
