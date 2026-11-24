@@ -1,0 +1,56 @@
+# Jenkins Configuration as Code: users, credentials and the pipeline job. Nothing is configured by hand.
+jenkins:
+  systemMessage: "Local CI for aws-learning-java. Builds are started manually (Build with Parameters)."
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD:-admin}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Floci accepts any key pair; on real AWS this would be a role (OIDC / instance profile), not static keys.
+          - usernamePassword:
+              scope: GLOBAL
+              id: floci-aws
+              description: AWS credentials for Floci
+              username: test
+              password: test
+
+unclassified:
+  location:
+    url: http://localhost:8088/
+
+jobs:
+  - script: |
+      pipelineJob('outbox-pattern-cdc') {
+        description('Build, test, provision and deploy outbox-pattern-cdc to EKS on Floci. Manual trigger only.')
+        logRotator { numToKeep(20) }
+        // Declared here too so "Build with Parameters" is available before the first run.
+        parameters {
+          choiceParam('ACTION', ['deploy', 'destroy'], 'deploy: test, provision, build, push, helm upgrade. destroy: tear everything down.')
+          booleanParam('RUN_TESTS', true, 'Run backend and frontend tests')
+          booleanParam('APPLY_INFRA', true, 'Run terraform apply for the platform and data stacks')
+          stringParam('IMAGE_TAG', '', 'Image tag to build and deploy (default: short git SHA)')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///repo') }
+                branch('*/main')
+              }
+            }
+            scriptPath('outbox-pattern-cdc/Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

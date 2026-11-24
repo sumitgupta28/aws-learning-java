@@ -1,0 +1,197 @@
+// Build, test, provision and deploy outbox-pattern-cdc to EKS on Floci.
+// Runs in the local Jenkins from ci/docker-compose.yml (on the floci-net Docker network). Manual trigger only.
+pipeline {
+  agent any
+
+  parameters {
+    choice(name: 'ACTION', choices: ['deploy', 'destroy'], description: 'deploy: test, provision, build, push, helm upgrade. destroy: tear everything down.')
+    booleanParam(name: 'RUN_TESTS', defaultValue: true, description: 'Run backend and frontend tests')
+    booleanParam(name: 'APPLY_INFRA', defaultValue: true, description: 'Run terraform apply for the platform and data stacks')
+    string(name: 'IMAGE_TAG', defaultValue: '', description: 'Image tag to build and deploy (default: short git SHA)')
+  }
+
+  options {
+    timestamps()
+    ansiColor('xterm')
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+    timeout(time: 45, unit: 'MINUTES')
+  }
+
+  environment {
+    MODULE              = 'outbox-pattern-cdc'
+    AWS_CREDS           = credentials('floci-aws')
+    AWS_ACCESS_KEY_ID   = "${AWS_CREDS_USR}"
+    AWS_SECRET_ACCESS_KEY = "${AWS_CREDS_PSW}"
+    AWS_REGION          = 'us-east-1'
+    AWS_DEFAULT_REGION  = 'us-east-1'
+    AWS_ENDPOINT_URL    = 'http://floci:4566'
+    TF_IN_AUTOMATION    = '1'
+    TF_INPUT            = '0'
+    TF_VAR_endpoint     = 'http://floci:4566'
+    TF_BACKEND          = '-backend-config=../backend-config/jenkins.s3.tfbackend'
+    KUBECONFIG          = "${WORKSPACE}/.kube/config"
+    RELEASE             = 'outbox-cdc'
+    NAMESPACE           = 'outbox-cdc'
+  }
+
+  stages {
+    stage('Prepare') {
+      steps {
+        script {
+          env.TAG = params.IMAGE_TAG?.trim() ?: sh(script: 'git rev-parse --short=12 HEAD', returnStdout: true).trim()
+          currentBuild.displayName = "#${env.BUILD_NUMBER} ${params.ACTION} ${env.TAG}"
+        }
+        dir(env.MODULE) { sh './ci/bootstrap-state.sh' }
+      }
+    }
+
+    // ------------------------------------------------------------------ deploy
+    stage('Test') {
+      when { allOf { expression { params.ACTION == 'deploy' }; expression { params.RUN_TESTS } } }
+      parallel {
+        stage('Backend') {
+          steps {
+            dir("${env.MODULE}/order-service-cdc") { sh './gradlew --no-daemon test' }
+          }
+          post {
+            always { junit testResults: "${env.MODULE}/order-service-cdc/build/test-results/test/*.xml", allowEmptyResults: true }
+          }
+        }
+        stage('Frontend') {
+          steps {
+            dir("${env.MODULE}/frontend") { sh 'npm ci --no-audit --no-fund && npm run build && npm test' }
+          }
+        }
+      }
+    }
+
+    stage('Infra: platform') {
+      when { allOf { expression { params.ACTION == 'deploy' }; expression { params.APPLY_INFRA } } }
+      steps {
+        dir("${env.MODULE}/terraform-platform") { terraformApply() }
+      }
+    }
+
+    stage('Infra: data') {
+      when { allOf { expression { params.ACTION == 'deploy' }; expression { params.APPLY_INFRA } } }
+      steps {
+        dir("${env.MODULE}/terraform") { terraformApply() }
+      }
+    }
+
+    stage('Build & push images') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        script {
+          readPlatformOutputs()
+          sh 'aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR_REGISTRY"'
+          def images = ['order-service': 'order-service-cdc', 'frontend': 'frontend']
+          images.each { name, contextDir ->
+            def repo = "outbox-cdc/${name}"
+            // Repositories are IMMUTABLE: an existing tag is reused, never rebuilt or overwritten.
+            def exists = sh(script: "aws ecr describe-images --repository-name ${repo} --image-ids imageTag=${env.TAG} >/dev/null 2>&1", returnStatus: true) == 0
+            if (exists) {
+              echo "${repo}:${env.TAG} already in ECR, skipping build"
+            } else {
+              dir(env.MODULE) {
+                sh "docker build --pull -t \"\$ECR_REGISTRY/${repo}:\$TAG\" ${contextDir}"
+                retry(3) { sh "docker push \"\$ECR_REGISTRY/${repo}:\$TAG\"" }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    stage('Deploy') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        script {
+          readPlatformOutputs()
+          env.FLOCI_IP = sh(script: "getent hosts floci | awk '{print \$1}'", returnStdout: true).trim()
+        }
+        dir(env.MODULE) {
+          sh './ci/kubeconfig.sh "$CLUSTER_NAME" "$DEPLOYER_ROLE_ARN"'
+          sh '''
+            helm upgrade --install "$RELEASE" deploy/helm/outbox-cdc \
+              --namespace "$NAMESPACE" --create-namespace \
+              -f deploy/helm/outbox-cdc/values-floci.yaml \
+              --set backend.image.repository="$ECR_REGISTRY/outbox-cdc/order-service" \
+              --set backend.image.tag="$TAG" \
+              --set frontend.image.repository="$ECR_REGISTRY/outbox-cdc/frontend" \
+              --set frontend.image.tag="$TAG" \
+              --set floci.address="$FLOCI_IP" \
+              --atomic --wait --timeout 6m --history-max 10
+            kubectl -n "$NAMESPACE" get deploy,pods -o wide
+          '''
+        }
+      }
+    }
+
+    stage('Smoke test') {
+      when { expression { params.ACTION == 'deploy' } }
+      steps {
+        sh 'helm test "$RELEASE" --namespace "$NAMESPACE" --logs --timeout 3m'
+      }
+    }
+
+    // ------------------------------------------------------------------ destroy
+    stage('Destroy') {
+      when { expression { params.ACTION == 'destroy' } }
+      steps {
+        script {
+          def platformUp = sh(script: "cd ${env.MODULE}/terraform-platform && terraform init -reconfigure ${env.TF_BACKEND} >/dev/null && terraform output -raw cluster_name >/dev/null 2>&1", returnStatus: true) == 0
+          if (platformUp) {
+            readPlatformOutputs()
+            dir(env.MODULE) {
+              sh './ci/kubeconfig.sh "$CLUSTER_NAME" "$DEPLOYER_ROLE_ARN"'
+              sh 'helm uninstall "$RELEASE" --namespace "$NAMESPACE" --wait || true'
+              sh 'kubectl delete namespace "$NAMESPACE" --ignore-not-found --wait=true'
+            }
+          }
+        }
+        dir("${env.MODULE}/terraform") {
+          sh 'terraform init -reconfigure $TF_BACKEND && terraform destroy -auto-approve'
+        }
+        dir("${env.MODULE}/terraform-platform") {
+          sh 'terraform init -reconfigure $TF_BACKEND && terraform destroy -auto-approve'
+        }
+      }
+    }
+  }
+
+  post {
+    failure {
+      sh '''
+        if [ -f "$KUBECONFIG" ]; then
+          kubectl -n "$NAMESPACE" get pods -o wide || true
+          kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -30 || true
+        fi
+      '''
+    }
+    always {
+      archiveArtifacts artifacts: "${env.MODULE}/terraform*/tfplan.txt", allowEmptyArchive: true
+      cleanWs(deleteDirs: true, disableDeferredWipeout: true)
+    }
+  }
+}
+
+// terraform init (remote state in Floci S3) + plan to a file + apply exactly that plan.
+def terraformApply() {
+  sh '''
+    terraform init -reconfigure $TF_BACKEND
+    terraform plan -out=tfplan
+    terraform show -no-color tfplan > tfplan.txt
+    terraform apply tfplan
+  '''
+}
+
+def readPlatformOutputs() {
+  dir("${env.MODULE}/terraform-platform") {
+    sh 'terraform init -reconfigure $TF_BACKEND >/dev/null'
+    env.CLUSTER_NAME = sh(script: 'terraform output -raw cluster_name', returnStdout: true).trim()
+    env.DEPLOYER_ROLE_ARN = sh(script: 'terraform output -raw deployer_role_arn', returnStdout: true).trim()
+    env.ECR_REGISTRY = sh(script: 'terraform output -raw ecr_registry', returnStdout: true).trim()
+  }
+}

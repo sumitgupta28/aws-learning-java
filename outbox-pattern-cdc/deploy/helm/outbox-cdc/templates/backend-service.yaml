@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.backend.name }}
+  labels:
+    {{- include "outbox-cdc.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "outbox-cdc.backend.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.backend.port }}
+      targetPort: http

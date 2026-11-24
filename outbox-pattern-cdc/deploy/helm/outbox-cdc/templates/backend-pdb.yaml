@@ -1,0 +1,13 @@
+{{- if gt (int .Values.backend.replicaCount) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.backend.name }}
+  labels:
+    {{- include "outbox-cdc.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.backend.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "outbox-cdc.backend.selector" . | nindent 6 }}
+{{- end }}

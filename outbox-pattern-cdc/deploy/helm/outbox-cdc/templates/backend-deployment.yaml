@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.backend.name }}
+  labels:
+    {{- include "outbox-cdc.labels" . | nindent 4 }}
+    {{- include "outbox-cdc.backend.selector" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      {{- include "outbox-cdc.backend.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "outbox-cdc.labels" . | nindent 8 }}
+        {{- include "outbox-cdc.backend.selector" . | nindent 8 }}
+      annotations:
+        # Roll pods when configuration changes.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Values.backend.name }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: app
+          image: {{ include "outbox-cdc.image" (dict "name" "backend" "image" .Values.backend.image) }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.backend.name }}
+            {{- if .Values.aws.staticCredentials.enabled }}
+            - secretRef:
+                name: {{ .Values.backend.name }}-aws
+            {{- end }}
+          {{- with .Values.backend.javaOpts }}
+          env:
+            - name: JAVA_OPTS
+              value: {{ . | quote }}
+          {{- end }}
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36   # up to 3 minutes for JVM start on an emulated node
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop:
+              # Give the Service time to drop the pod before Spring starts its graceful shutdown.
+              exec: { command: ["sleep", "5"] }
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -29,14 +29,25 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
 aws --endpoint-url http://localhost:4566 <service> <command>
 ```
 
-Floci is in-memory by default. After a Floci restart, Terraform state is stale; recreate with
+Floci is in-memory by default. After a Floci restart, `outbox-pattern-table` Terraform local state is stale; recreate with
 `rm -f terraform.tfstate terraform.tfstate.backup && terraform apply`.
+
+`outbox-pattern-cdc` keeps Terraform state **in Floci S3** (bucket `tfstate-outbox-cdc`, created by
+`ci/bootstrap-state.sh`) and needs `-backend-config=../backend-config/local.s3.tfbackend` on `terraform init`.
+Its EKS deployment requires Floci to run from `outbox-pattern-cdc/ci/docker-compose.yml` (Docker network `floci-net`,
+hostname `floci`, EKS network endpoint mode) together with the local Jenkins; `ci/reset-floci.sh` resets Floci fully
+(including the ECR image volume `floci-aws-ecr-registry-data`, which otherwise survives restarts). See that README's
+"Floci specifics" for EKS quirks (subnets, access entries, `tls-server-name`, the in-cluster `floci` Service).
 
 ## Commands
 
 ```bash
-# Infrastructure (outbox demos only; file-upload-demo creates its bucket on startup)
-cd <demo>/terraform && terraform init && terraform apply
+# Infrastructure (file-upload-demo creates its bucket on startup)
+cd outbox-pattern-table/terraform && terraform init && terraform apply
+cd outbox-pattern-cdc/terraform && terraform init -backend-config=../backend-config/local.s3.tfbackend && terraform apply
+
+# outbox-pattern-cdc to EKS on Floci: Jenkins at http://localhost:8088 (admin/admin), job "outbox-pattern-cdc"
+cd outbox-pattern-cdc/ci && docker compose up -d --build   # Jenkins builds the committed main branch
 
 # Backend
 cd <backend-dir> && ./gradlew bootRun

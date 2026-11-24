@@ -23,6 +23,8 @@ outbox-pattern-cdc/frontend/dist/
 .terraform/
 *.tfstate
 *.tfstate.*
+tfplan
+tfplan.txt
 
 # IDE / OS
 .idea/

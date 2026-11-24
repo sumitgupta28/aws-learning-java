@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-smoke-test
+  labels:
+    {{- include "outbox-cdc.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation   # kept after the run so `helm test --logs` can read it
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: smoke
+      # Reuses the frontend image (alpine nginx ships curl), so the test needs no extra image.
+      image: {{ include "outbox-cdc.image" (dict "name" "frontend" "image" .Values.frontend.image) }}
+      securityContext:
+        {{- toYaml .Values.containerSecurityContext | nindent 8 }}
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          BASE=http://{{ .Values.frontend.name }}:{{ .Values.frontend.service.port }}/api/orders
+          echo "POST $BASE"
+          RESP=$(curl -sf -XPOST "$BASE" -H 'Content-Type: application/json' -d '{"bookIsbn":"smoke-test","price":1.23}')
+          ID=$(echo "$RESP" | sed -n 's/.*"orderId":"\([^"]*\)".*/\1/p')
+          echo "order $ID placed"
+          END=$(( $(date +%s) + {{ .Values.smokeTest.timeoutSeconds }} ))
+          while [ "$(date +%s)" -lt "$END" ]; do
+            STATUS=$(curl -sf "$BASE/$ID" | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')
+            echo "status=$STATUS"
+            [ "$STATUS" = "PAID" ] && echo "OK: stream -> pipe -> SQS -> listener works" && exit 0
+            sleep 2
+          done
+          echo "FAIL: order $ID not PAID within {{ .Values.smokeTest.timeoutSeconds }}s"
+          exit 1

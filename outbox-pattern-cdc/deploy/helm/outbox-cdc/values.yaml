@@ -1,0 +1,74 @@
+# Production-shaped defaults. Environment specifics live in values-<env>.yaml; CI sets image tags with --set.
+
+backend:
+  name: order-service-cdc
+  replicaCount: 2
+  image:
+    repository: ""        # e.g. <account>.dkr.ecr.<region>.amazonaws.com/outbox-cdc/order-service
+    tag: ""               # git sha, set by CI
+    pullPolicy: IfNotPresent
+  port: 8091
+  resources:
+    requests: { cpu: 250m, memory: 384Mi }
+    limits: { memory: 768Mi }
+  javaOpts: ""
+  podDisruptionBudget:
+    minAvailable: 1
+
+frontend:
+  name: frontend
+  replicaCount: 2
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: IfNotPresent
+  port: 8080
+  service:
+    port: 80
+  resources:
+    requests: { cpu: 50m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# Application configuration (maps onto application.yml through Spring relaxed binding).
+app:
+  tables:
+    orders: cdc_orders
+    processedEvents: cdc_processed_events
+  sqs:
+    paymentQueue: cdc-from-order-to-payment-queue
+
+aws:
+  region: us-east-1
+  # Endpoint override; empty means real AWS endpoints.
+  endpoint: ""
+  # Static credentials stored in a Secret. Keep disabled on real AWS and use IRSA (serviceAccount.roleArn).
+  staticCredentials:
+    enabled: false
+    accessKeyId: ""
+    secretAccessKey: ""
+
+serviceAccount:
+  create: true
+  # IRSA: IAM role the backend pods assume (eks.amazonaws.com/role-arn annotation).
+  roleArn: ""
+
+# Local emulator only: exposes Floci inside the cluster as Service "floci" backed by a fixed IP,
+# because pods cannot resolve the Docker network hostname. Leave address empty on real AWS.
+floci:
+  address: ""
+  port: 4566
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# helm test: places an order through the frontend and waits until it is PAID.
+smokeTest:
+  timeoutSeconds: 90

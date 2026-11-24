@@ -1,0 +1,32 @@
+{{- /*
+Local emulator only. Pods cannot resolve the Docker network hostname "floci", so expose it as an in-cluster
+Service without selector, backed by an EndpointSlice with Floci's IP. http://floci:4566 then works from pods.
+*/ -}}
+{{- with .Values.floci.address }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: floci
+  labels:
+    {{- include "outbox-cdc.labels" $ | nindent 4 }}
+spec:
+  ports:
+    - name: http
+      port: {{ $.Values.floci.port }}
+      targetPort: {{ $.Values.floci.port }}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: floci-1
+  labels:
+    {{- include "outbox-cdc.labels" $ | nindent 4 }}
+    kubernetes.io/service-name: floci
+addressType: IPv4
+ports:
+  - name: http
+    port: {{ $.Values.floci.port }}
+    protocol: TCP
+endpoints:
+  - addresses: [{{ . | quote }}]
+{{- end }}

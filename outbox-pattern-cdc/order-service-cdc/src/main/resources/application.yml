@@ -1,5 +1,6 @@
 server:
   port: 8091
+  shutdown: graceful                 # finish in-flight requests on SIGTERM (rolling updates)
 
 spring:
   application:
@@ -19,6 +20,16 @@ app:
     processed-events: cdc_processed_events
   sqs:
     payment-queue: cdc-from-order-to-payment-queue   # target of the EventBridge Pipe
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true                    # /actuator/health/liveness and /readiness for Kubernetes probes
 
 logging:
   level:

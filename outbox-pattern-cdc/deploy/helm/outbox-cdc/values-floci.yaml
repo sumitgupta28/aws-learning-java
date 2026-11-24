@@ -1,0 +1,13 @@
+# Floci (local AWS emulator) environment. CI adds:
+#   --set backend.image.repository=... --set backend.image.tag=<sha>
+#   --set frontend.image.repository=... --set frontend.image.tag=<sha>
+#   --set floci.address=<floci container IP on floci-net>
+backend:
+  replicaCount: 2
+
+aws:
+  endpoint: http://floci:4566
+  staticCredentials:
+    enabled: true
+    accessKeyId: test
+    secretAccessKey: test

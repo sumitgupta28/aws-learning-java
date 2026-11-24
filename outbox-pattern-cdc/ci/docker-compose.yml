@@ -1,0 +1,52 @@
+# Local platform for the EKS deployment: Floci (AWS emulator, incl. EKS/ECR) and Jenkins on one Docker network.
+# Usage (from outbox-pattern-cdc/ci):  docker compose up -d --build
+name: outbox-cdc-ci
+
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: floci
+    hostname: floci
+    ports:
+      - "4566:4566"
+    volumes:
+      # Floci starts EKS (k3s) and ECR (registry) as sibling containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FLOCI_HOSTNAME: floci                              # URLs Floci returns use "floci", resolvable on floci-net
+      FLOCI_SERVICES_EKS_DOCKER_NETWORK: floci-net       # k3s joins floci-net, so pods can reach Floci by IP
+      FLOCI_SERVICES_EKS_ENDPOINT_MODE: network          # cluster endpoint https://floci-aws-eks-<name>:6443
+    healthcheck:
+      # The image has no curl/wget; probe the port with bash.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/4566"]
+      interval: 5s
+      retries: 20
+    networks: [floci-net]
+
+  jenkins:
+    build: ./jenkins
+    container_name: jenkins
+    depends_on:
+      floci:
+        condition: service_healthy
+    ports:
+      - "8088:8080"
+    group_add:
+      - "0"   # docker.sock is root:root 660 on Docker Desktop
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-admin}
+      # Testcontainers (backend IT) starts containers on the host daemon; reach their mapped ports via the host.
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${REPO_DIR:-../..}:/repo:ro   # git repository; Jenkins checks out committed code from file:///repo
+      - jenkins_home:/var/jenkins_home
+    networks: [floci-net]
+
+networks:
+  floci-net:
+    name: floci-net
+
+volumes:
+  jenkins_home:

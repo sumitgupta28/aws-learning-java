@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.backend.name }}
+  labels:
+    {{- include "outbox-cdc.labels" . | nindent 4 }}
+data:
+  SPRING_CLOUD_AWS_REGION_STATIC: {{ .Values.aws.region | quote }}
+  {{- with .Values.aws.endpoint }}
+  SPRING_CLOUD_AWS_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  APP_TABLES_ORDERS: {{ .Values.app.tables.orders | quote }}
+  APP_TABLES_PROCESSED_EVENTS: {{ .Values.app.tables.processedEvents | quote }}
+  APP_SQS_PAYMENT_QUEUE: {{ .Values.app.sqs.paymentQueue | quote }}
