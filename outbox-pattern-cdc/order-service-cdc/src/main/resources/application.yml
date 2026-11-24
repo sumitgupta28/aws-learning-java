@@ -1,0 +1,27 @@
+server:
+  port: 8091
+
+spring:
+  application:
+    name: order-service-cdc
+  cloud:
+    aws:
+      endpoint: http://localhost:4566   # Floci; remove for real AWS
+      region:
+        static: us-east-1
+      credentials:
+        access-key: test
+        secret-key: test
+
+app:
+  tables:                                # created by ../terraform
+    orders: cdc_orders                   # stream enabled; source of the EventBridge Pipe
+    processed-events: cdc_processed_events
+  sqs:
+    payment-queue: cdc-from-order-to-payment-queue   # target of the EventBridge Pipe
+
+logging:
+  level:
+    root: INFO
+    com.example.outboxcdc: DEBUG
+    software.amazon.awssdk: WARN

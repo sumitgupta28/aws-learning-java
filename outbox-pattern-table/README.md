@@ -1,9 +1,8 @@
 # Transactional Outbox (polling table) — Spring Boot + DynamoDB + SQS on Floci
 
-Order-service example of the transactional outbox pattern, based on
-[Vincenzo Racca's article](https://www.vincenzoracca.com/en/blog/framework/spring/outbox/).
-This folder implements the **polling outbox table** variant only. A CDC variant (DynamoDB Streams + EventBridge Pipes)
-is planned separately.
+Order-service example of the transactional outbox pattern.
+This folder implements the **polling outbox table** variant only. The CDC variant (DynamoDB Streams + EventBridge Pipes)
+lives in [`../outbox-pattern-cdc`](../outbox-pattern-cdc).
 
 ## The problem
 

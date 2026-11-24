@@ -13,6 +13,12 @@ outbox-pattern-table/order-service/.gradle/
 outbox-pattern-table/frontend/node_modules/
 outbox-pattern-table/frontend/dist/
 
+# outbox-pattern-cdc (order-service-cdc/ and frontend/ also have their own .gitignore)
+outbox-pattern-cdc/order-service-cdc/build/
+outbox-pattern-cdc/order-service-cdc/.gradle/
+outbox-pattern-cdc/frontend/node_modules/
+outbox-pattern-cdc/frontend/dist/
+
 # Terraform (local Floci state; the provider lock file is committed)
 .terraform/
 *.tfstate
