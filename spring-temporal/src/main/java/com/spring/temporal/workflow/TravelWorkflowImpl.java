@@ -4,49 +4,49 @@ import com.spring.temporal.activities.TravelActivities;
 import com.spring.temporal.dto.TravelRequest;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
+import io.temporal.failure.ActivityFailure;
 import io.temporal.workflow.Saga;
-import io.temporal.workflow.SignalMethod;
 import io.temporal.workflow.Workflow;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
 
 import java.time.Duration;
 
-@Service
-@Slf4j
+/**
+ * Trip booking Saga. Not a Spring bean: Temporal creates one instance per workflow execution.
+ */
 public class TravelWorkflowImpl implements TravelWorkflow {
 
+    // Replay-aware logger: suppresses duplicate log lines while Temporal replays workflow history.
+    private static final Logger log = Workflow.getLogger(TravelWorkflowImpl.class);
+
+    public static final Duration CONFIRMATION_TIMEOUT = Duration.ofMinutes(2);
+
+    private final TravelActivities activities = Workflow.newActivityStub(TravelActivities.class,
+            ActivityOptions.newBuilder()
+                    .setRetryOptions(RetryOptions.newBuilder()
+                            .setMaximumAttempts(3)
+                            .build())
+                    .setStartToCloseTimeout(Duration.ofSeconds(10))
+                    .build());
 
     private boolean isUserConfirmed = false;
 
-    @SignalMethod
+    @Override
     public void sendConfirmationSignal() {
         log.info("📩 Received user confirmation signal.");
         isUserConfirmed = true;
     }
-
 
     @Override
     public void bookTrip(TravelRequest travelRequest) {
 
         log.info("🚀 Starting travel booking for user: {}", travelRequest.getUserId());
 
-        TravelActivities activities = Workflow.newActivityStub(TravelActivities.class,
-                ActivityOptions.newBuilder()
-                        .setRetryOptions(RetryOptions.newBuilder()
-                                .setMaximumAttempts(3)
-                                .build())
-                        .setStartToCloseTimeout(Duration.ofSeconds(10))
-                        .build());
-
-        Saga.Options sagaOptions = new Saga.Options.Builder()
+        Saga saga = new Saga(new Saga.Options.Builder()
                 .setParallelCompensation(false)
-                .build();
-
-        Saga saga = new Saga(sagaOptions);
+                .build());
 
         try {
-
             activities.bookFlight(travelRequest);
             saga.addCompensation(() -> activities.cancelFlight(travelRequest));
 
@@ -55,34 +55,27 @@ public class TravelWorkflowImpl implements TravelWorkflow {
 
             activities.arrangeTransport(travelRequest);
             saga.addCompensation(() -> activities.cancelTransport(travelRequest));
-
-            // 24 hours (1 day) -> wait for user confirmation if you won't
-            // get any withing 24hr then cancel it
-
-            log.info("⏳ Waiting for user confirmation for 2 min...");
-
-            boolean isConfirmed = Workflow.await(
-                    Duration.ofMinutes(2),
-                    () -> isUserConfirmed
-            );
-
-            if (!isConfirmed) {
-                log.info("🛑 User did not confirm within 2 minutes, cancelling the booking for user: {}", travelRequest.getUserId());
-                //cancel the booking
-                activities.cancelBooking(travelRequest);
-            } else {
-                log.info("✅ User confirmed the booking: {}", travelRequest.getUserId());
-                //confirm the booking
-                activities.confirmBooking(travelRequest);
-            }
-
-
-        } catch (Exception e) {
-            log.error("❌ Error during travel booking for user: {}. Initiating compensation.", travelRequest.getUserId());
+        } catch (ActivityFailure e) {
+            log.error("❌ Error during travel booking for user: {}. Initiating compensation.",
+                    travelRequest.getUserId());
             saga.compensate();
+            // Rethrowing a Temporal failure fails the workflow, so it shows as Failed (not Completed) in the UI.
+            throw e;
+        }
+
+        log.info("⏳ Waiting for user confirmation for {}...", CONFIRMATION_TIMEOUT);
+
+        boolean isConfirmed = Workflow.await(CONFIRMATION_TIMEOUT, () -> isUserConfirmed);
+
+        if (isConfirmed) {
+            log.info("✅ User confirmed the booking: {}", travelRequest.getUserId());
+            activities.confirmBooking(travelRequest);
+        } else {
+            log.info("🛑 User did not confirm within {}, cancelling the booking for user: {}",
+                    CONFIRMATION_TIMEOUT, travelRequest.getUserId());
+            activities.cancelBooking(travelRequest);
         }
 
         log.info("✅ Travel booking completed for user: {}", travelRequest.getUserId());
-
     }
 }

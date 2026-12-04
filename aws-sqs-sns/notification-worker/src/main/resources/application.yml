@@ -1,0 +1,30 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: notification-worker
+  lifecycle:
+    timeout-per-shutdown-phase: 30s # lets an in-flight long poll + batch finish
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  aws:
+    # Blank = real AWS (default credential chain). Set to http://floci:4566 (compose) or http://localhost:4566.
+    endpoint-url: ${AWS_ENDPOINT_URL:}
+    region: ${AWS_REGION:us-east-1}
+  sqs:
+    queue-name: aws-sqs-sns-user-registration-queue
+    queue-url: ${SQS_QUEUE_URL:}
+    wait-time-seconds: 20
+    max-messages: 10
+  sns:
+    topic-arn: ${SNS_TOPIC_ARN:arn:aws:sns:us-east-1:000000000000:aws-sqs-sns-user-welcome-topic}

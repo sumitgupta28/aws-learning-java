@@ -1,52 +1,58 @@
 package com.spring.temporal.config;
 
-import com.spring.temporal.activities.TravelActivitiesImpl;
+import com.spring.temporal.activities.TravelActivities;
 import com.spring.temporal.workflow.TravelWorkflowImpl;
 import io.temporal.client.WorkflowClient;
 import io.temporal.serviceclient.WorkflowServiceStubs;
+import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import io.temporal.worker.Worker;
 import io.temporal.worker.WorkerFactory;
-import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Wires the Temporal client and worker as Spring beans.
+ * <p>
+ * Lifecycle is handled by Spring: the worker factory is started once the bean is created and shut down (before the
+ * client and service stubs it depends on) when the context closes.
+ */
 @Configuration
 public class TemporalConfig {
 
+    public static final String TASK_QUEUE = "TRAVEL_TASK_QUEUE";
+
     /**
-     * Creates and configures a WorkerFactory for Temporal workflows.
-     * Registers the TravelWorkflow and its activities to the specified task queue.
-     *
-     * @param serviceStubs Temporal service stubs for communication with the Temporal service
-     * @return Configured WorkerFactory instance
+     * gRPC connection to the Temporal frontend service.
+     */
+    @Bean(destroyMethod = "shutdown")
+    public WorkflowServiceStubs serviceStubs(@Value("${temporal.target:127.0.0.1:7233}") String target) {
+        return WorkflowServiceStubs.newServiceStubs(
+                WorkflowServiceStubsOptions.newBuilder()
+                        .setTarget(target)
+                        .build());
+    }
+
+    /**
+     * Client used to start workflows and send signals (default namespace).
      */
     @Bean
-    public WorkerFactory workerFactory(WorkflowServiceStubs serviceStubs) {
-        WorkflowClient client = WorkflowClient.newInstance(serviceStubs);
-        WorkerFactory factory = WorkerFactory.newInstance(client);
+    public WorkflowClient workflowClient(WorkflowServiceStubs serviceStubs) {
+        return WorkflowClient.newInstance(serviceStubs);
+    }
 
-        Worker worker = factory.newWorker("TRAVEL_TASK_QUEUE");
+    /**
+     * Worker polling {@link #TASK_QUEUE}. Workflow instances are created by Temporal; activities are the Spring bean,
+     * so they can use injected dependencies and configuration.
+     */
+    @Bean(initMethod = "start", destroyMethod = "shutdown")
+    public WorkerFactory workerFactory(WorkflowClient workflowClient, TravelActivities travelActivities) {
+        WorkerFactory factory = WorkerFactory.newInstance(workflowClient);
+
+        Worker worker = factory.newWorker(TASK_QUEUE);
         worker.registerWorkflowImplementationTypes(TravelWorkflowImpl.class);
-        worker.registerActivitiesImplementations(new TravelActivitiesImpl());
+        worker.registerActivitiesImplementations(travelActivities);
 
         return factory;
-    }
-
-    /**
-     * Provides a WorkflowServiceStubs bean for connecting to the Temporal service.
-     *
-     * @return WorkflowServiceStubs instance
-     */
-    @Bean
-    public WorkflowServiceStubs serviceStubs() {
-        return WorkflowServiceStubs.newInstance();
-    }
-
-    /**
-     * Starts the Temporal worker after the Spring context is initialized.
-     */
-    @PostConstruct
-    public void startWorker() {
-        workerFactory(serviceStubs()).start();
     }
 }

@@ -78,7 +78,7 @@ flowchart TD
     transport -->|"fails after 3 attempts"| comp
 
     comp["saga.compensate()<br/>run registered compensations<br/>in reverse order, sequentially"]
-    comp --> done
+    comp --> failed([Workflow fails: ActivityFailure rethrown])
     confirm --> done
     cancel --> done
     done([Workflow completes])
@@ -86,11 +86,14 @@ flowchart TD
 
 Each activity runs with a 10 s start-to-close timeout and up to 3 attempts (Temporal default exponential backoff).
 A compensation is registered only **after** its activity succeeds, so a failed step is not compensated itself.
+After compensating, the workflow rethrows the `ActivityFailure`, so a rolled-back booking shows as *Failed* in the
+Temporal UI.
 
 ### Default run: compensation path
 
-`TravelActivitiesImpl.arrangeTransport` deliberately throws `RuntimeException("Simulated transport arrangement
-failure!")`, so out of the box every run takes the compensation path:
+`TravelActivitiesImpl.arrangeTransport` throws a `RuntimeException("Simulated transport arrangement failure ...")`
+whenever the `userId` contains the keyword from `travel.transport-failure-keyword` (default `failed`, case-insensitive),
+so a booking for e.g. `userId=failed-u1` takes the compensation path:
 
 ```mermaid
 sequenceDiagram
@@ -102,7 +105,7 @@ sequenceDiagram
 
     C->>API: POST /travel/book {userId, destination, travelDate}
     API->>T: start workflow "travel_" + userId on TRAVEL_TASK_QUEUE
-    API-->>C: 200 "Travel booking workflow started ..."
+    API-->>C: 200 "Travel booking workflow travel_... started ..."
     T->>W: workflow task
     W->>W: bookFlight ✔ (register cancelFlight)
     W->>W: bookHotel ✔ (register cancelHotel)
@@ -110,10 +113,10 @@ sequenceDiagram
         W->>W: arrangeTransport ✘ RuntimeException
     end
     W->>W: saga.compensate(): cancelHotel, then cancelFlight
-    W->>T: workflow completed
+    W->>T: workflow failed (ActivityFailure)
 ```
 
-To try the confirmation path, comment out the `throw` in `arrangeTransport`, restart the app, start a booking and
+To try the confirmation path, start a booking with a `userId` that does not contain the keyword (e.g. `u1`) and
 send the signal within 2 minutes.
 
 ## Code map
@@ -121,11 +124,12 @@ send the signal within 2 minutes.
 | Class | Role |
 |---|---|
 | `controller/TravelWorkflowController` | REST endpoints `/travel/book` and `/travel/confirm/{userId}` |
-| `starter/TravelBookingWorkflowStarter` | Builds a `WorkflowClient`, starts the workflow (ID `travel_<userId>`) and sends the signal |
+| `controller/GlobalExceptionHandler` | RFC 7807 `ProblemDetail`: `WorkflowExecutionAlreadyStarted` becomes 409, `WorkflowNotFoundException` 404 |
+| `starter/TravelBookingWorkflowStarter` | Uses the injected `WorkflowClient` to start the workflow (ID `travel_<userId>`) and send the signal |
 | `workflow/TravelWorkflow` | `@WorkflowInterface`: `bookTrip` (`@WorkflowMethod`) and `sendConfirmationSignal` (`@SignalMethod`) |
-| `workflow/TravelWorkflowImpl` | Saga orchestration, retry/timeout options, `Workflow.await` with a 2-minute timeout |
-| `activities/TravelActivities(Impl)` | Booking and cancel activities (log only; comments mark where REST, gRPC and Kafka calls would go) |
-| `config/TemporalConfig` | `WorkflowServiceStubs` (defaults to `localhost:7233`), `WorkerFactory`, worker registration and start |
+| `workflow/TravelWorkflowImpl` | Saga orchestration, retry/timeout options, `Workflow.await` with a 2-minute timeout. Not a Spring bean (Temporal creates one instance per execution); logs through the replay-aware `Workflow.getLogger` |
+| `activities/TravelActivities(Impl)` | Booking and cancel activities, a Spring `@Service` (log only; comments mark where REST, gRPC and Kafka calls would go) |
+| `config/TemporalConfig` | Beans for `WorkflowServiceStubs` (`temporal.target`), `WorkflowClient` and `WorkerFactory`; Spring starts the worker and shuts it down with the context |
 | `dto/TravelRequest` | `userId`, `destination`, `travelDate` |
 
 ## Running
@@ -138,7 +142,19 @@ docker compose up -d
 
 # 2. App (worker + REST API) on :9191
 ./gradlew bootRun
+# or, with a different failure keyword:
+./gradlew bootRun --args='--travel.transport-failure-keyword=boom'
 ```
+
+Gradle 8.14 cannot run on JDK 25; if that is your default JDK, prefix commands with
+`JAVA_HOME=$(/usr/libexec/java_home -v 21)` (macOS).
+
+Configuration (`application.properties`):
+
+| Property | Default | Meaning |
+|---|---|---|
+| `temporal.target` | `127.0.0.1:7233` | Temporal frontend gRPC address |
+| `travel.transport-failure-keyword` | `failed` | `arrangeTransport` fails for any `userId` containing this keyword (case-insensitive) to show the Saga compensation; empty disables it |
 
 Start a booking:
 
@@ -148,33 +164,43 @@ curl -X POST http://localhost:9191/travel/book \
   -d '{"userId":"u1","destination":"Paris","travelDate":"2026-12-24"}'
 ```
 
-Confirm it (within 2 minutes, only reachable when `arrangeTransport` does not throw). The handler binds `userId` with
-`@RequestParam`, so it must be passed as a query parameter; the path segment is required by the mapping but ignored:
+Start a booking that fails in `arrangeTransport` and gets compensated:
 
 ```bash
-curl -X POST 'http://localhost:9191/travel/confirm/u1?userId=u1'
+curl -X POST http://localhost:9191/travel/book \
+  -H 'Content-Type: application/json' \
+  -d '{"userId":"failed-u2","destination":"Paris","travelDate":"2026-12-24"}'
 ```
+
+Confirm it within 2 minutes (only reachable when the `userId` does not contain the failure keyword):
+
+```bash
+curl -X POST http://localhost:9191/travel/confirm/u1
+```
+
+Error responses are RFC 7807 problem details:
+
+| Situation | Status |
+|---|---|
+| `POST /travel/book` while a booking for the same `userId` is still running | 409 Conflict |
+| `POST /travel/confirm/{userId}` with no running booking for that user | 404 Not Found |
+
+A new booking for the same user can be started once the previous workflow has closed.
 
 Then open the Temporal Web UI at http://localhost:8089, namespace `default`, and look at workflow `travel_u1` to see
 the event history, retries and compensations.
 
 Stop everything with `docker compose down` (add `-v` to also drop the Postgres volume and all workflow history).
 
-## Known issues and caveats
+## Tests
 
-These are present in the current code; they are documented here, not fixed.
+```bash
+./gradlew test
+```
 
-- **`/travel/confirm/{userId}` uses `@RequestParam`** instead of `@PathVariable`, so `userId` is read from the query
-  string. Calling `/travel/confirm/u1` without `?userId=u1` returns 400.
-- **Workflow ID is `travel_<userId>`**: starting a second booking for the same user while the first one is still
-  running fails with `WorkflowExecutionAlreadyStarted` (surfaces as HTTP 500).
-- **Failures are swallowed**: `bookTrip` catches `Exception`, compensates and then completes normally, so a
-  compensated booking shows as *Completed* (not *Failed*) in the Temporal UI.
-- **Logging**: the workflow uses the Lombok `@Slf4j` logger instead of `Workflow.getLogger(...)`, so its log lines are
-  repeated when Temporal replays the workflow history.
-- **Spring wiring**: `TravelWorkflowImpl` is annotated `@Service` although Temporal instantiates workflows itself;
-  the worker registers `new TravelActivitiesImpl()` rather than the Spring bean; and `TemporalConfig` starts the
-  worker from `@PostConstruct` by calling its own `@Bean` methods, which is why
-  `spring.main.allow-circular-references=true` is set. The worker is never shut down explicitly.
-- **No tests** exist yet. Temporal's `temporal-testing` module (`TestWorkflowEnvironment`) would allow testing the
-  Saga and the signal timeout without a server.
+No Temporal server or Docker needed:
+
+- `TravelWorkflowImplTest` runs the workflow in Temporal's `TestWorkflowEnvironment` (time skipping) with mocked
+  activities: compensation in reverse order plus a failed workflow, confirmation by signal, and cancellation after the
+  2-minute timeout.
+- `TravelWorkflowControllerTest` (`@WebMvcTest`) covers the path variable on confirm and the 409/404 mappings.

@@ -13,6 +13,7 @@ running Gradle/npm/Terraform.
 | `file-upload-demo/` | `file-upload-demo/file-upload-demo/` (README says `backend/`, but the folder is `file-upload-demo/`) | Gradle **Kotlin DSL**, plain AWS SDK v2 BOM | 8080 / 5173 | S3 |
 | `outbox-pattern-table/` | `order-service/` | Gradle **Groovy**, Spring Cloud AWS 3.4 BOM | 8090 / 5174 | DynamoDB, SQS |
 | `outbox-pattern-cdc/` | `order-service-cdc/` | Gradle **Groovy**, Spring Cloud AWS 3.4 BOM | 8091 / 5175 | DynamoDB Streams, EventBridge Pipes, SQS, IAM |
+| `aws-sqs-sns/` | `registration-service/`, `notification-worker/` (Gradle **multi-project** root is `aws-sqs-sns/`) | Gradle **Groovy**, plain AWS SDK v2 BOM, JPA + Flyway + Postgres | 8092, 8093 / 5176 (containers 8080, 8081 / 80) | SQS, SNS; Terraform also ECS, ALB, ECR, IAM, RDS |
 
 Shared stack: Java 21 (Gradle toolchain), Spring Boot 3.5, Lombok + `@Slf4j`, React 19 + TypeScript + Vite + axios,
 Vitest. New demos take the next free port pair and must not collide on AWS resource names with other demos (the CDC
@@ -28,6 +29,10 @@ docker run -d --name floci -p 4566:4566 floci/floci:latest
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
 aws --endpoint-url http://localhost:4566 <service> <command>
 ```
+
+`aws-sqs-sns` is the exception: its `docker-compose.yml` starts its **own** Floci (and Postgres 16) on 4566, so stop
+the shared `floci` container first. Its Terraform (`infra/terraform`, local state) runs against Floci by default
+(`use_local_endpoint = true`, ECS services with 0 tasks, no RDS) and against AWS with `use_local_endpoint = false`.
 
 Floci is in-memory by default. After a Floci restart, `outbox-pattern-table` Terraform local state is stale; recreate with
 `rm -f terraform.tfstate terraform.tfstate.backup && terraform apply`.

@@ -1,0 +1,4 @@
+rootProject.name = 'aws-sqs-sns'
+
+include 'registration-service'
+include 'notification-worker'

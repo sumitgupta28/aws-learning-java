@@ -27,6 +27,7 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'io.temporal:temporal-sdk:1.22.2'
+	testImplementation 'io.temporal:temporal-testing:1.22.2'
 	// springdoc 2.8.x is the line compatible with Spring Boot 3.5 (2.0.4 targets Boot 3.0)
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.9'
 

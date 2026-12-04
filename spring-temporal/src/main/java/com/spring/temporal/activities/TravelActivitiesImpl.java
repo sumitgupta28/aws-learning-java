@@ -2,11 +2,23 @@ package com.spring.temporal.activities;
 
 import com.spring.temporal.dto.TravelRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.util.Locale;
 
 @Service
 @Slf4j
 public class TravelActivitiesImpl implements TravelActivities {
+
+    private final String transportFailureKeyword;
+
+    public TravelActivitiesImpl(
+            @Value("${travel.transport-failure-keyword:failed}") String transportFailureKeyword) {
+        this.transportFailureKeyword = transportFailureKeyword == null
+                ? ""
+                : transportFailureKeyword.trim().toLowerCase(Locale.ROOT);
+    }
 
     @Override
     public void bookFlight(TravelRequest travelRequest) {
@@ -48,8 +60,17 @@ public class TravelActivitiesImpl implements TravelActivities {
                 travelRequest.getDestination(),
                 travelRequest.getTravelDate());
 
-        //simulate a failure to demonstrate compensation
-       throw new RuntimeException("Simulated transport arrangement failure!");
+        // simulate a failure to demonstrate compensation (travel.transport-failure-keyword)
+        if (shouldFailTransport(travelRequest.getUserId())) {
+            throw new RuntimeException("Simulated transport arrangement failure for user "
+                    + travelRequest.getUserId() + "!");
+        }
+    }
+
+    private boolean shouldFailTransport(String userId) {
+        return !transportFailureKeyword.isEmpty()
+                && userId != null
+                && userId.toLowerCase(Locale.ROOT).contains(transportFailureKeyword);
     }
 
     @Override

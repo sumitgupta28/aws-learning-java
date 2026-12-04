@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) to deploy into a real AWS account:
+#   cp terraform.tfvars.aws.example terraform.tfvars && terraform apply
+use_local_endpoint      = false
+aws_region              = "us-east-1"
+notification_test_email = "you@example.com"
+image_tag               = "latest"
+desired_count           = 1

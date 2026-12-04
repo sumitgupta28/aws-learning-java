@@ -1,0 +1,7 @@
+// Versions come from the root aws-sqs-sns build (Spring Boot + AWS SDK BOMs).
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web' // only for /actuator/health on 8081
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'software.amazon.awssdk:sqs'
+    implementation 'software.amazon.awssdk:sns'
+}

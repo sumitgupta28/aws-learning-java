@@ -1,0 +1,28 @@
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # /api/ reverse proxy, generated at start-up by /docker-entrypoint.d/40-api-proxy.sh:
+    # present when API_UPSTREAM is set (docker compose), empty on ECS where the ALB routes /api/* itself.
+    include /etc/nginx/snippets/api-proxy.conf;
+
+    # Health endpoint for the ALB target group; does not depend on the backend.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Hashed assets can be cached forever; index.html must not be.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # SPA fallback.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}
