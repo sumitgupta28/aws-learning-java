@@ -133,6 +133,149 @@ and a Postgres StatefulSet (`postgresql.enabled`; set it to `false` and fill `ex
 Probes use `/actuator/health/liveness` and `/readiness` (payment-service on 8082). The default
 `postgresql.auth.password` in `values.yaml` is a placeholder; override it (or use `externalDatabase.existingSecret`).
 
+### Accessing the UI
+
+The local values file exposes the frontend as a `NodePort` on port `30577`. If NodePort access is available for your
+Docker Desktop or local Kubernetes setup, open:
+
+```text
+http://localhost:30577
+```
+
+The frontend can also be accessed through `kubectl port-forward`, which does not require a NodePort:
+
+```bash
+kubectl port-forward -n default svc/rgc-rest-grpc-communication-frontend-ui 5177:80
+```
+
+Then open:
+
+```text
+http://localhost:5177
+```
+
+Verify that the frontend service is available and inspect its endpoint:
+
+```bash
+kubectl get svc rgc-rest-grpc-communication-frontend-ui -n default
+kubectl get endpoints rgc-rest-grpc-communication-frontend-ui -n default
+kubectl get pods -n default -l app.kubernetes.io/component=frontend-ui
+```
+
+### Running multiple payment-service instances
+
+`values.yaml` already runs 2 payment-service pods (`replicaCount: 2`, HPA 2 to 6). `values-local.yaml` drops this to 1
+with autoscaling off. To run 2 pods locally, override the replica count (use `--set` or edit the values file rather
+than `kubectl scale`, which the next `helm upgrade` would revert):
+
+```bash
+helm upgrade --install rgc helm/rest-grpc-communication -f helm/rest-grpc-communication/values-local.yaml \
+  --set paymentService.replicaCount=2
+```
+
+Calls are spread across the pods by gRPC client-side load balancing: the payment Service is headless, so DNS returns
+every ready pod IP, and order-service dials `dns:///…:9090` with `round_robin`, keeping one sub-channel per pod.
+
+Catch: the client re-resolves DNS only when a connection drops, and no server-side max connection age is set. A
+payment pod that starts after order-service is already running may receive no traffic until order-service reconnects:
+
+```bash
+kubectl rollout restart deploy/rgc-rest-grpc-communication-order-service
+```
+
+Verify that both pods serve calls by placing a few orders and watching the logs:
+
+```bash
+kubectl logs -l app.kubernetes.io/component=payment-service --prefix -f
+```
+
+Both pods share the same `payment_db`, so scaling out needs no other changes.
+
+### Debugging pods
+
+Set the namespace once if you are not using the default namespace:
+
+```bash
+export NS=default
+```
+
+Check the release, workloads, pods, services, and recent events:
+
+```bash
+helm list -n "$NS"
+helm status rgc -n "$NS"
+helm get values rgc -n "$NS"
+kubectl get all -n "$NS"
+kubectl get pods -n "$NS" -w
+kubectl get events -n "$NS" --sort-by=.lastTimestamp
+kubectl get svc,endpoints,pvc -n "$NS"
+```
+
+If a pod is pending or restarting, inspect its description and container state:
+
+```bash
+kubectl get pods -n "$NS"
+kubectl describe pod <pod-name> -n "$NS"
+kubectl get pod <pod-name> -n "$NS" -o yaml
+```
+
+View logs for a component. Add `-f` to follow logs; use `--previous` for logs from a crashed container:
+
+```bash
+kubectl logs -n "$NS" -l app.kubernetes.io/component=order-service --prefix -f
+kubectl logs -n "$NS" -l app.kubernetes.io/component=payment-service --prefix -f
+kubectl logs -n "$NS" -l app.kubernetes.io/component=frontend-ui --prefix -f
+kubectl logs -n "$NS" -l app.kubernetes.io/component=postgresql --prefix -f
+kubectl logs -n "$NS" <pod-name> --previous
+```
+
+Open a shell or run commands inside a pod:
+
+```bash
+kubectl exec -it -n "$NS" <pod-name> -- sh
+kubectl exec -n "$NS" <order-pod-name> -- env
+kubectl exec -n "$NS" <payment-pod-name> -- curl -fsS http://localhost:8082/actuator/health
+kubectl exec -n "$NS" <postgres-pod-name> -- pg_isready
+kubectl exec -n "$NS" <postgres-pod-name> -- psql -U app -d order_db -c '\dt'
+```
+
+Check readiness, health, rollout status, and rendered Kubernetes resources:
+
+```bash
+kubectl get deployments,statefulsets,hpa -n "$NS"
+kubectl rollout status deployment/rgc-rest-grpc-communication-order-service -n "$NS"
+kubectl rollout status deployment/rgc-rest-grpc-communication-payment-service -n "$NS"
+kubectl rollout status deployment/rgc-rest-grpc-communication-frontend-ui -n "$NS"
+helm get manifest rgc -n "$NS"
+helm template rgc helm/rest-grpc-communication -f helm/rest-grpc-communication/values-local.yaml
+```
+
+Restart a deployment after changing an image or gRPC DNS connection state:
+
+```bash
+kubectl rollout restart deployment/rgc-rest-grpc-communication-order-service -n "$NS"
+kubectl rollout restart deployment/rgc-rest-grpc-communication-payment-service -n "$NS"
+kubectl rollout restart deployment/rgc-rest-grpc-communication-frontend-ui -n "$NS"
+```
+
+To debug database-to-service connectivity or DNS from inside Kubernetes:
+
+```bash
+kubectl run rgc-debug --rm -it --restart=Never --image=busybox:1.36 -n "$NS" -- sh
+# nslookup rgc-rest-grpc-communication-postgresql
+# nc -vz rgc-rest-grpc-communication-postgresql 5432
+# nslookup rgc-rest-grpc-communication-payment-service
+# nc -vz rgc-rest-grpc-communication-payment-service 9090
+```
+
+For an HTTP 404 or 502, forward the service locally and compare pod/service behavior:
+
+```bash
+kubectl port-forward -n "$NS" svc/rgc-rest-grpc-communication-order-service 8094:8080
+kubectl port-forward -n "$NS" svc/rgc-rest-grpc-communication-payment-service 8082:8082
+kubectl port-forward -n "$NS" svc/rgc-rest-grpc-communication-postgresql 5433:5432
+```
+
 Lint without a local helm install:
 
 ```bash
