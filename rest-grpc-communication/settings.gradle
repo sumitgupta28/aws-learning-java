@@ -1,0 +1,5 @@
+rootProject.name = 'rest-grpc-communication'
+
+include 'proto-contracts'
+include 'payment-service'
+include 'order-service'

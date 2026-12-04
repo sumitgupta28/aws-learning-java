@@ -1,0 +1,14 @@
+{{- $ctx := dict "ctx" . "component" "frontend-ui" }}
+{{- $v := .Values.frontendUi }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rgc.frontendUi.fullname" . }}
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+data:
+  # nginx proxies /api/ to this URL.
+  ORDER_SERVICE_URL: {{ printf "http://%s:%v" (include "rgc.orderService.fullname" .) .Values.orderService.service.port | quote }}
+  {{- range $key, $value := $v.config.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

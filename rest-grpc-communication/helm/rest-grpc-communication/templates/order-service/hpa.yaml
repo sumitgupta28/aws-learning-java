@@ -1,0 +1,1 @@
+{{- include "rgc.hpa" (dict "ctx" . "component" "order-service" "values" .Values.orderService) }}

@@ -14,6 +14,7 @@ running Gradle/npm/Terraform.
 | `outbox-pattern-table/` | `order-service/` | Gradle **Groovy**, Spring Cloud AWS 3.4 BOM | 8090 / 5174 | DynamoDB, SQS |
 | `outbox-pattern-cdc/` | `order-service-cdc/` | Gradle **Groovy**, Spring Cloud AWS 3.4 BOM | 8091 / 5175 | DynamoDB Streams, EventBridge Pipes, SQS, IAM |
 | `aws-sqs-sns/` | `registration-service/`, `notification-worker/` (Gradle **multi-project** root is `aws-sqs-sns/`) | Gradle **Groovy**, plain AWS SDK v2 BOM, JPA + Flyway + Postgres | 8092, 8093 / 5176 (containers 8080, 8081 / 80) | SQS, SNS; Terraform also ECS, ALB, ECR, IAM, RDS |
+| `rest-grpc-communication/` | `order-service/`, `payment-service/`, `proto-contracts/` (Gradle **multi-project** root is `rest-grpc-communication/`) | Gradle **Groovy**, `net.devh` gRPC starter, protobuf Gradle plugin, JPA + Flyway + Postgres | 8094 (container 8080) + payment gRPC 9090 / actuator 8082 / 5177; own Postgres on host 5433 | none (no Floci); Helm chart in `helm/` |
 
 Shared stack: Java 21 (Gradle toolchain), Spring Boot 3.5, Lombok + `@Slf4j`, React 19 + TypeScript + Vite + axios,
 Vitest. New demos take the next free port pair and must not collide on AWS resource names with other demos (the CDC

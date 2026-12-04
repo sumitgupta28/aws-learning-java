@@ -1,0 +1,14 @@
+{{- $ctx := dict "ctx" . "component" "payment-service" }}
+{{- $v := .Values.paymentService }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rgc.paymentService.fullname" . }}
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+data:
+  SPRING_DATASOURCE_URL: {{ include "rgc.db.jdbcUrl" (dict "ctx" . "database" $v.database.name) | quote }}
+  JAVA_TOOL_OPTIONS: {{ $v.config.javaToolOptions | quote }}
+  {{- range $key, $value := $v.config.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

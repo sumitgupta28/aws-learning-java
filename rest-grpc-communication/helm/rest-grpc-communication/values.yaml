@@ -1,0 +1,226 @@
+# Production-ish defaults. For kind/minikube use: -f values-local.yaml
+
+global:
+  # Optional registry prefix for all images, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com
+  imageRegistry: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Used to build the fully qualified payment-service DNS name for the gRPC client.
+clusterDomain: cluster.local
+
+imagePullSecrets: []
+
+# busybox initContainer that waits for the bundled PostgreSQL port (only when postgresql.enabled).
+waitForDb:
+  image: busybox:1.36
+  pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      cpu: 50m
+      memory: 32Mi
+
+# ---------------------------------------------------------------------------
+# frontend-ui: nginx serving the React app, proxies /api/ to order-service
+# (ORDER_SERVICE_URL is set by the chart).
+# ---------------------------------------------------------------------------
+frontendUi:
+  replicaCount: 2
+  image:
+    repository: rest-grpc/frontend-ui
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: null           # used only when type=NodePort
+  config:
+    extraEnv: {}             # extra non-secret env vars (go into the ConfigMap)
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: null
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  # Stock nginx image starts as root (binds :80, envsubst into /etc/nginx, then drops to the nginx user),
+  # so no runAsNonRoot here. Switch to nginxinc/nginx-unprivileged (port 8080) to harden further.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: rest-grpc.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+    #  - secretName: rest-grpc-tls
+    #    hosts: [rest-grpc.local]
+
+# ---------------------------------------------------------------------------
+# order-service: Spring Boot REST API (8080), gRPC client of payment-service.
+# ---------------------------------------------------------------------------
+orderService:
+  replicaCount: 2
+  image:
+    repository: rest-grpc/order-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  database:
+    name: order_db
+  config:
+    paymentDeadline: 2s                    # APP_PAYMENT_DEADLINE (per-call gRPC deadline)
+    javaToolOptions: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+    extraEnv: {}
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: null
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  podSecurityContext: &javaPodSecurityContext
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext: &javaContainerSecurityContext
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true     # /tmp is an emptyDir
+    capabilities:
+      drop: ["ALL"]
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# payment-service: Spring Boot gRPC server (9090) + actuator (8082).
+# ---------------------------------------------------------------------------
+paymentService:
+  replicaCount: 2
+  image:
+    repository: rest-grpc/payment-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    # headless: true -> clusterIP: None.
+    # gRPC runs over HTTP/2: the client opens ONE long-lived TCP connection and multiplexes every call on it.
+    # A normal ClusterIP Service is balanced by kube-proxy at L4 (per connection), so that single connection,
+    # and therefore every call, would stick to one payment-service pod while the others sit idle.
+    # With a headless Service, DNS returns all ready pod IPs; order-service dials dns:///<svc>...:9090 with the
+    # round_robin load-balancing policy, keeps a sub-channel per pod and spreads calls across them (client-side LB).
+    # Note: the DNS resolver re-resolves on connection loss; set a server-side max connection age if scale-out
+    # should be picked up faster.
+    headless: true
+    grpcPort: 9090
+    managementPort: 8082
+  database:
+    name: payment_db
+  config:
+    javaToolOptions: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+    extraEnv: {}
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: null
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+  podSecurityContext: *javaPodSecurityContext
+  containerSecurityContext: *javaContainerSecurityContext
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Bundled PostgreSQL (single-replica StatefulSet). Init SQL creates order_db and payment_db on first start.
+# ---------------------------------------------------------------------------
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    username: app
+    password: change-me        # override with --set postgresql.auth.password=...
+  service:
+    port: 5432
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: ""           # "" = cluster default StorageClass
+    accessModes:
+      - ReadWriteOnce
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  # uid/gid 70 = postgres user in the alpine image.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    fsGroup: 70
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+
+# Used when postgresql.enabled=false. Databases order_db / payment_db must already exist.
+externalDatabase:
+  host: ""
+  port: 5432
+  username: ""
+  password: ""
+  # Use an existing Secret instead of rendering one from username/password.
+  existingSecret: ""
+  existingSecretUsernameKey: username
+  existingSecretPasswordKey: password

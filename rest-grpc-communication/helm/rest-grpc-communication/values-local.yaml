@@ -1,0 +1,65 @@
+# kind / minikube overrides: helm install rgc . -f values-local.yaml
+# Images are built locally and loaded into the cluster (kind load docker-image / minikube image load),
+# hence imagePullPolicy: Never.
+
+frontendUi:
+  replicaCount: 1
+  image:
+    pullPolicy: Never
+  service:
+    type: NodePort
+    nodePort: 30577
+  autoscaling:
+    enabled: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+
+orderService:
+  replicaCount: 1
+  image:
+    pullPolicy: Never
+  config:
+    javaToolOptions: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
+  autoscaling:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+paymentService:
+  replicaCount: 1
+  image:
+    pullPolicy: Never
+  config:
+    javaToolOptions: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
+  autoscaling:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+postgresql:
+  auth:
+    password: postgres
+  persistence:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

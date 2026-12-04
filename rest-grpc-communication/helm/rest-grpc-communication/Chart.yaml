@@ -1,0 +1,10 @@
+apiVersion: v2
+name: rest-grpc-communication
+description: REST (frontend -> order-service) and gRPC (order-service -> payment-service) demo with bundled PostgreSQL
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - grpc
+  - rest
+  - spring-boot

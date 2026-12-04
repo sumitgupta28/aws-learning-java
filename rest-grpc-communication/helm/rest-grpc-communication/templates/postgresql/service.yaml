@@ -1,0 +1,18 @@
+{{- if .Values.postgresql.enabled }}
+{{- $ctx := dict "ctx" . "component" "postgresql" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rgc.postgresql.fullname" . }}
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: tcp-postgresql
+      port: {{ .Values.postgresql.service.port }}
+      targetPort: tcp-postgresql
+      protocol: TCP
+  selector:
+    {{- include "rgc.selectorLabels" $ctx | nindent 4 }}
+{{- end }}

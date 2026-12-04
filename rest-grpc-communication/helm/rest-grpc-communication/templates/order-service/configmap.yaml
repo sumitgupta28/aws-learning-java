@@ -1,0 +1,17 @@
+{{- $ctx := dict "ctx" . "component" "order-service" }}
+{{- $v := .Values.orderService }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rgc.orderService.fullname" . }}
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+data:
+  SPRING_DATASOURCE_URL: {{ include "rgc.db.jdbcUrl" (dict "ctx" . "database" $v.database.name) | quote }}
+  # Headless payment-service Service: DNS returns every ready pod IP, the gRPC client round-robins across them.
+  GRPC_CLIENT_PAYMENT_ADDRESS: {{ printf "dns:///%s.%s.svc.%s:%v" (include "rgc.paymentService.fullname" .) .Release.Namespace .Values.clusterDomain .Values.paymentService.service.grpcPort | quote }}
+  APP_PAYMENT_DEADLINE: {{ $v.config.paymentDeadline | quote }}
+  JAVA_TOOL_OPTIONS: {{ $v.config.javaToolOptions | quote }}
+  {{- range $key, $value := $v.config.extraEnv }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

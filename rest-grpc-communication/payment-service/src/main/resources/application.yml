@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/payment_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate  # schema is owned by Flyway
+  flyway:
+    enabled: true
+
+# HTTP port only serves actuator (health/metrics); the API is gRPC.
+server:
+  port: 8082
+
+grpc:
+  server:
+    port: 9090
+    health-service-enabled: true
+    reflection-service-enabled: true  # lets grpcurl list/describe the service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true  # /actuator/health/liveness and /readiness
+  tracing:
+    sampling:
+      probability: 1.0
+
+app:
+  simulation:
+    timeout-delay: 4s  # > order-service deadline (2s)

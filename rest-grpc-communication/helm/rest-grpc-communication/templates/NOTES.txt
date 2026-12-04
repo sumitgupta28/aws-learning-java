@@ -1,0 +1,38 @@
+{{- $ns := .Release.Namespace }}
+{{- $fe := include "rgc.frontendUi.fullname" . }}
+{{- $os := include "rgc.orderService.fullname" . }}
+{{- $ps := include "rgc.paymentService.fullname" . }}
+{{ .Chart.Name }} {{ .Chart.AppVersion }} installed as release "{{ .Release.Name }}" in namespace "{{ $ns }}".
+
+Watch the pods come up:
+  kubectl -n {{ $ns }} get pods -l app.kubernetes.io/instance={{ .Release.Name }} -w
+
+1. Frontend UI
+{{- if .Values.frontendUi.ingress.enabled }}
+{{- range .Values.frontendUi.ingress.hosts }}
+  http{{ if $.Values.frontendUi.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else if and (eq .Values.frontendUi.service.type "NodePort") .Values.frontendUi.service.nodePort }}
+  NodePort {{ .Values.frontendUi.service.nodePort }}:  http://<node-ip>:{{ .Values.frontendUi.service.nodePort }}/
+  (kind needs an extraPortMappings entry for {{ .Values.frontendUi.service.nodePort }}; minikube: `minikube service -n {{ $ns }} {{ $fe }} --url`)
+{{- end }}
+  Port-forward:
+    kubectl -n {{ $ns }} port-forward svc/{{ $fe }} 5177:{{ .Values.frontendUi.service.port }}
+    open http://localhost:5177/
+
+2. order-service (REST)
+    kubectl -n {{ $ns }} port-forward svc/{{ $os }} 8080:{{ .Values.orderService.service.port }}
+    curl http://localhost:8080/actuator/health
+
+3. payment-service (gRPC{{ if .Values.paymentService.service.headless }}, headless Service{{ end }})
+    kubectl -n {{ $ns }} port-forward deploy/{{ $ps }} 9090:9090 8082:8082
+    grpcurl -plaintext localhost:9090 list
+    curl http://localhost:8082/actuator/health
+  order-service dials: dns:///{{ $ps }}.{{ $ns }}.svc.{{ .Values.clusterDomain }}:{{ .Values.paymentService.service.grpcPort }}
+
+{{- if .Values.postgresql.enabled }}
+
+4. PostgreSQL (bundled)
+    kubectl -n {{ $ns }} port-forward svc/{{ include "rgc.postgresql.fullname" . }} 5432:{{ .Values.postgresql.service.port }}
+    kubectl -n {{ $ns }} get secret {{ include "rgc.db.secretName" . }} -o jsonpath='{.data.password}' | base64 -d
+{{- end }}

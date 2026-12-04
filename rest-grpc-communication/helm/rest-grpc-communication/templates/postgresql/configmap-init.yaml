@@ -1,0 +1,14 @@
+{{- if .Values.postgresql.enabled }}
+{{- $ctx := dict "ctx" . "component" "postgresql" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rgc.postgresql.fullname" . }}-init
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+data:
+  # Runs once, only when the data directory is empty (first start of a fresh PVC).
+  01-create-databases.sql: |
+    CREATE DATABASE {{ .Values.orderService.database.name }};
+    CREATE DATABASE {{ .Values.paymentService.database.name }};
+{{- end }}

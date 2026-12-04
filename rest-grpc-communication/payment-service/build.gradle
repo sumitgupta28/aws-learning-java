@@ -1,0 +1,4 @@
+// gRPC server (port 9090) + actuator over HTTP (port 8082). Shared deps come from the root build.
+dependencies {
+    implementation "net.devh:grpc-server-spring-boot-starter:${grpcSpringBootVersion}"
+}

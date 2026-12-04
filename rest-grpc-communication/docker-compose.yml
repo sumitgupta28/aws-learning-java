@@ -1,0 +1,83 @@
+# Single-command local stack: docker compose up --build
+# Host ports: UI 5177, order-service 8094, payment gRPC 9090 / actuator 8082, Postgres 5433
+# (5432 is left free for other demos' Postgres).
+name: rest-grpc-communication
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payment_db && pg_isready -U postgres -d order_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    image: rest-grpc/payment-service:latest
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "9090:9090"
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness | grep -q UP"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  order-service:
+    build:
+      context: .
+      dockerfile: order-service/Dockerfile
+    image: rest-grpc/order-service:latest
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      GRPC_CLIENT_PAYMENT_ADDRESS: dns:///payment-service:9090
+      APP_PAYMENT_DEADLINE: 2s
+    ports:
+      - "8094:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  frontend-ui:
+    build:
+      context: frontend-ui
+    image: rest-grpc/frontend-ui:latest
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8080
+    ports:
+      - "5177:80"
+    depends_on:
+      order-service:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/order_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate  # schema is owned by Flyway
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50  # load order items for a page of orders in one query
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8094}
+
+grpc:
+  client:
+    payment:
+      # dns:/// resolves every A record; with round_robin the client spreads HTTP/2 calls over all
+      # payment pods behind a headless Kubernetes Service. Override via GRPC_CLIENT_PAYMENT_ADDRESS.
+      address: dns:///localhost:9090
+      negotiation-type: plaintext
+      default-load-balancing-policy: round_robin
+      enable-keep-alive: true
+      keep-alive-time: 30s
+
+app:
+  payment:
+    deadline: 2s          # spans all retry attempts of one call
+    retry:
+      max-attempts: 3
+      initial-backoff: 200ms
+      max-backoff: 1s
+      backoff-multiplier: 2.0
+  cors:
+    allowed-origins: http://localhost:5177
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true  # /actuator/health/liveness and /readiness
+  tracing:
+    sampling:
+      probability: 1.0

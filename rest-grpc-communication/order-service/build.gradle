@@ -1,0 +1,4 @@
+// REST API (port 8080) + gRPC client for payment-service. Shared deps come from the root build.
+dependencies {
+    implementation "net.devh:grpc-client-spring-boot-starter:${grpcSpringBootVersion}"
+}

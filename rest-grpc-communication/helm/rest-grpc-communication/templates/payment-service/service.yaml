@@ -1,0 +1,27 @@
+{{- $ctx := dict "ctx" . "component" "payment-service" }}
+{{- $v := .Values.paymentService }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rgc.paymentService.fullname" . }}
+  labels:
+    {{- include "rgc.componentLabels" $ctx | nindent 4 }}
+spec:
+  {{- if $v.service.headless }}
+  clusterIP: None
+  {{- else }}
+  type: ClusterIP
+  {{- end }}
+  ports:
+    - name: grpc
+      port: {{ $v.service.grpcPort }}
+      targetPort: grpc
+      protocol: TCP
+      appProtocol: grpc
+    - name: http-management
+      port: {{ $v.service.managementPort }}
+      targetPort: http-management
+      protocol: TCP
+      appProtocol: http
+  selector:
+    {{- include "rgc.selectorLabels" $ctx | nindent 4 }}

@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.example.grpc.payment.v1";
+option java_outer_classname = "PaymentProto";
+
+// Internal payment API. Only order-service calls it; it is never exposed to the browser.
+service PaymentService {
+  // Authorizes a payment for an order. Idempotent on idempotency_key (the order id):
+  // retries and duplicates return the already stored transaction instead of charging twice.
+  rpc InitiatePayment(PaymentRequest) returns (PaymentResponse);
+
+  // Looks up the stored payment for an order (NOT_FOUND if none).
+  rpc GetPaymentStatus(PaymentStatusRequest) returns (PaymentStatusResponse);
+}
+
+// Demo control: lets the UI choose how payment-service behaves.
+enum SimulationMode {
+  SIMULATION_MODE_UNSPECIFIED = 0; // treated as APPROVE
+  APPROVE = 1;
+  DECLINE = 2;
+  SIMULATE_TIMEOUT = 3;     // server sleeps past the client deadline -> DEADLINE_EXCEEDED
+  SIMULATE_UNAVAILABLE = 4; // server returns UNAVAILABLE -> client retry policy kicks in
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  APPROVED = 1;
+  DECLINED = 2;
+  FAILED = 3;
+}
+
+message PaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+  // Decimal as string (e.g. "39.98") so money never goes through binary floating point.
+  string amount = 3;
+  string currency = 4;
+  string payment_method_token = 5;
+  string idempotency_key = 6;
+  SimulationMode simulation_mode = 7;
+}
+
+message PaymentResponse {
+  string transaction_id = 1;
+  PaymentStatus status = 2;
+  string failure_reason = 3;
+  google.protobuf.Timestamp processed_at = 4;
+}
+
+message PaymentStatusRequest {
+  string order_id = 1;
+}
+
+message PaymentStatusResponse {
+  string order_id = 1;
+  string transaction_id = 2;
+  PaymentStatus status = 3;
+  string amount = 4;
+  string currency = 5;
+  string failure_reason = 6;
+  google.protobuf.Timestamp processed_at = 7;
+}
