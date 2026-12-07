@@ -1,4 +1,4 @@
-package com.example.redissentinel.cache;
+package com.example.redissentinel.cache.dto;
 
 import java.time.Duration;
 import java.time.Instant;

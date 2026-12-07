@@ -1,4 +1,4 @@
-package com.example.redissentinel.subscriber;
+package com.example.redissentinel.pubsub.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;

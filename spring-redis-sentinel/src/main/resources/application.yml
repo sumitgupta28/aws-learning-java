@@ -1,9 +1,25 @@
 server:
   port: ${SERVER_PORT:8095}
 
+logging:
+  level:
+    root: INFO
+    com.example.redissentinel: DEBUG   # per-chunk / per-request details; set to INFO to keep only lifecycle events
+
+
 spring:
   application:
     name: spring-redis-sentinel
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/user_db}
+    username: ${SPRING_DATASOURCE_USERNAME:user}
+    password: ${SPRING_DATASOURCE_PASSWORD:user}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
   data:
     redis:
       host: ${REDIS_HOST:localhost}

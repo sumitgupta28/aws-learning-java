@@ -7,6 +7,7 @@ The Docker Compose stack contains:
 - one Redis master
 - two Redis replicas
 - three Redis Sentinel processes
+- PostgreSQL
 - a Spring Boot REST application
 
 Redis Sentinel monitors the Redis master and promotes a replica automatically if the master becomes unavailable. Spring Data Redis uses Sentinel discovery, so the application does not write the current master address into application code.
@@ -16,6 +17,7 @@ Redis Sentinel monitors the Redis master and promotes a replica automatically if
 | Component | Container port | Host port |
 |---|---:|---:|
 | Spring REST service | 8095 | 8095 |
+| PostgreSQL | 5432 | 5433 |
 | Redis master | 6379 | 6379 |
 | Redis replica 1 | 6379 | 6380 |
 | Redis replica 2 | 6379 | 6381 |
@@ -100,6 +102,64 @@ curl -i -X DELETE http://localhost:8095/api/cache/user:1001
 
 A missing key returns `404 Not Found`. Invalid TTL values return `400 Bad Request`.
 
+## User CRUD with PostgreSQL and Redis
+
+PostgreSQL is the source of truth. Redis caches a user under `user:<id>` for 10 minutes:
+
+- `POST /api/users` writes PostgreSQL and replaces `user:<id>` in Redis.
+- `GET /api/users/{id}` checks Redis first, falls back to PostgreSQL on a miss, then caches the database result.
+- `PUT /api/users/{id}` updates PostgreSQL and replaces the Redis value.
+- `DELETE /api/users/{id}` deletes the PostgreSQL row and evicts `user:<id>` from Redis.
+
+Create a user:
+
+```bash
+curl -i -X POST http://localhost:8095/api/users \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Alice","email":"alice@example.com"}'
+```
+
+Get it from Redis on the second request:
+
+```bash
+curl -i http://localhost:8095/api/users/1
+curl -i http://localhost:8095/api/users/1
+```
+
+The response contains `cached: true` for Redis hits and `cached: false` for a PostgreSQL cache miss that has just been
+stored in Redis.
+
+Update and delete:
+
+```bash
+curl -i -X PUT http://localhost:8095/api/users/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Alice Smith","email":"alice.smith@example.com"}'
+
+curl -i -X DELETE http://localhost:8095/api/users/1
+```
+
+Demonstrate a cache miss and cache refill:
+
+```bash
+# Create a user, remove its cache key, then get it again.
+curl -X POST http://localhost:8095/api/users \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Bob","email":"bob@example.com"}'
+
+docker compose exec redis-master redis-cli del user:2
+curl http://localhost:8095/api/users/2   # cached: false, loaded from PostgreSQL
+curl http://localhost:8095/api/users/2   # cached: true, loaded from Redis
+```
+
+Inspect PostgreSQL and Redis directly:
+
+```bash
+docker compose exec postgres psql -U user -d user_db -c 'TABLE app_user;' 
+docker compose exec redis-master redis-cli get user:2
+docker compose exec redis-master redis-cli ttl user:2
+```
+
 ## Run locally with dependencies in Docker
 
 Running the Spring process on the macOS/Windows host is not equivalent to running it in the Compose network.
@@ -119,7 +179,7 @@ To run Spring locally for non-Sentinel development, use the `local-direct` profi
 directly to the host-published Redis master on `localhost:6379`:
 
 ```bash
-docker compose up -d redis-master
+docker compose up -d postgres redis-master
 ./gradlew bootRun --args='--spring.profiles.active=local-direct'
 ```
 
@@ -292,6 +352,6 @@ curl -i http://localhost:8095/api/cache/demo:string
 curl -i http://localhost:8095/api/cache/demo:hash
 curl -i http://localhost:8095/api/cache/demo-list:hash
 curl -i http://localhost:8095/api/cache/demo:set
-curl -i           http://localhost:8095/api/cache/demo:zset  
+curl -i http://localhost:8095/api/cache/demo:zset  
 ```
 

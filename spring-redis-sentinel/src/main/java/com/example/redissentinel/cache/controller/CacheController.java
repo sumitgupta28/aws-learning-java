@@ -1,7 +1,7 @@
-package com.example.redissentinel.web;
+package com.example.redissentinel.cache.controller;
 
-import com.example.redissentinel.cache.CacheDtos;
-import com.example.redissentinel.cache.RedisCacheService;
+import com.example.redissentinel.cache.dto.CacheDtos;
+import com.example.redissentinel.cache.service.RedisCacheService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

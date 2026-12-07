@@ -1,11 +1,14 @@
-package com.example.redissentinel.web;
+package com.example.redissentinel.pubsub.controller;
 
-import com.example.redissentinel.config.RedisPubSubConfig;
-import com.example.redissentinel.subscriber.RedisEventSubscriber;
+import com.example.redissentinel.pubsub.service.RedisEventSubscriber;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;

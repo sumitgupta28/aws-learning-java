@@ -1,4 +1,20 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: user
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d user_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   redis-master:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -127,6 +143,8 @@ services:
     ports:
       - "8095:8095"
     depends_on:
+      postgres:
+        condition: service_healthy
       redis-sentinel-1:
         condition: service_healthy
       redis-sentinel-2:
@@ -147,4 +165,5 @@ services:
         condition: service_started
 
 volumes:
+  postgres-data:
   redisinsight-data:

@@ -1,5 +1,6 @@
-package com.example.redissentinel.cache;
+package com.example.redissentinel.cache.service;
 
+import com.example.redissentinel.cache.dto.CacheDtos;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.DataType;
 import org.springframework.data.redis.connection.stream.MapRecord;
