@@ -1,33 +1,58 @@
-# Backend
-file-upload-demo/file-upload-demo/build/
-file-upload-demo/file-upload-demo/.gradle/
+# Java / Gradle (all modules and subprojects)
+.gradle/
+**/.gradle/
+build/
+**/build/
+out/
+**/out/
 *.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
-# Frontend
-file-upload-demo/frontend/node_modules/
-file-upload-demo/frontend/dist/
+# Frontend / Node (all modules)
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
+*.tsbuildinfo
 
-# outbox-pattern-table (order-service/ and frontend/ also have their own .gitignore)
-outbox-pattern-table/order-service/build/
-outbox-pattern-table/order-service/.gradle/
-outbox-pattern-table/frontend/node_modules/
-outbox-pattern-table/frontend/dist/
-
-# outbox-pattern-cdc (order-service-cdc/ and frontend/ also have their own .gitignore)
-outbox-pattern-cdc/order-service-cdc/build/
-outbox-pattern-cdc/order-service-cdc/.gradle/
-outbox-pattern-cdc/frontend/node_modules/
-outbox-pattern-cdc/frontend/dist/
-
-# Terraform (local Floci state; the provider lock file is committed)
+# Terraform / infrastructure state
 .terraform/
+**/.terraform/
 *.tfstate
 *.tfstate.*
 tfplan
 tfplan.txt
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.aws.example
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Logs and runtime output
+*.log
+logs/
+**/logs/
+hs_err_pid*.log
+replay_pid*.log
 
 # IDE / OS
 .idea/
+**/.idea/
 *.iml
+*.ipr
+*.iws
 .vscode/
+**/.vscode/
 .DS_Store
+Thumbs.db

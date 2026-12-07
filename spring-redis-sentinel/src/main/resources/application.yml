@@ -1,0 +1,23 @@
+server:
+  port: ${SERVER_PORT:8095}
+
+spring:
+  application:
+    name: spring-redis-sentinel
+  data:
+    redis:
+      sentinel:
+        master: ${REDIS_SENTINEL_MASTER:mymaster}
+        nodes: ${REDIS_SENTINEL_NODES:localhost:26379,localhost:26380,localhost:26381}
+      timeout: 2s
+      lettuce:
+        shutdown-timeout: 100ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
