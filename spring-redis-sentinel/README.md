@@ -25,11 +25,16 @@ Redis Sentinel monitors the Redis master and promotes a replica automatically if
 
 ## Run with Docker Compose
 
+This starts the full Redis topology and the Spring REST service inside the Compose network:
+
 ```bash
 cd spring-redis-sentinel
 docker compose up --build -d
 docker compose ps
 ```
+
+The REST service is activated with `SPRING_PROFILES_ACTIVE=sentinel`, so it resolves the master through the three
+Sentinel containers instead of hard-coding a Redis address.
 
 Open the health endpoint:
 
@@ -42,6 +47,25 @@ Stop the stack:
 ```bash
 docker compose down -v
 ```
+
+The Compose file uses Redis Sentinel health checks and `depends_on: condition: service_healthy`. This prevents Spring from starting
+before all three Sentinels accept connections. If an old Spring container has already exited due to a startup race, recreate
+the stack:
+
+```bash
+docker compose down -v
+docker compose up --build -d
+docker compose ps
+```
+
+A connection refusal such as:
+
+```text
+Connection refused (connect failed): redis-sentinel-3/172.19.0.x:26379
+```
+
+usually means Lettuce attempted a connection while Sentinel 3 was still running its startup delay or before it began
+accepting TCP connections. All three Sentinels should show `healthy` before the Spring container starts.
 
 ## REST API
 
@@ -76,16 +100,68 @@ curl -i -X DELETE http://localhost:8095/api/cache/user:1001
 
 A missing key returns `404 Not Found`. Invalid TTL values return `400 Bad Request`.
 
-## Run locally without the Spring app in Docker
+## Run locally with dependencies in Docker
 
-Start Redis and Sentinels only:
+Running the Spring process on the macOS/Windows host is not equivalent to running it in the Compose network.
+Docker publishes Sentinels on localhost, but Sentinel returns the current master/replica address as a Docker service
+name such as `redis-master`. That name is resolvable inside Docker Compose, not automatically by the host JVM.
+The error `redis-master: nodename nor servname provided, or not known` means the host JVM cannot resolve the address
+returned by Sentinel.
+
+Use the Spring service from Docker Compose to demonstrate the complete Sentinel topology:
 
 ```bash
-docker compose up -d redis-master redis-replica-1 redis-replica-2 redis-sentinel-1 redis-sentinel-2 redis-sentinel-3
-./gradlew bootRun
+docker compose up --build -d
+curl http://localhost:8095/actuator/health
 ```
 
-The local `application.yml` already points to the three host-published Sentinel ports.
+To run Spring locally for non-Sentinel development, use the `local-direct` profile. This bypasses Sentinel and connects
+directly to the host-published Redis master on `localhost:6379`:
+
+```bash
+docker compose up -d redis-master
+./gradlew bootRun --args='--spring.profiles.active=local-direct'
+```
+
+`local-direct` does not demonstrate failover or Sentinel discovery. Use Docker Compose without the profile to exercise
+Sentinel failover.
+
+### Profile summary
+
+| Run mode | Spring profile | Redis configuration | Use case |
+|---|---|---|---|
+| Docker Compose | `sentinel` | Sentinel addresses `redis-sentinel-1/2/3:26379` | Full topology and failover demo |
+| Host JVM | `local-direct` | `localhost:6379` | Local REST development without Sentinel discovery |
+| Host JVM without a profile | none | `localhost:6379` | Direct Redis development |
+
+The Docker service activates the profile automatically:
+
+```yaml
+environment:
+  SPRING_PROFILES_ACTIVE: sentinel
+```
+
+For a host JVM, select the direct profile explicitly:
+
+```bash
+./gradlew bootRun --args='--spring.profiles.active=local-direct'
+```
+
+Do not use `--spring.profiles.active=sentinel` on a macOS or Windows host with the default Sentinel address list.
+Sentinel discovery may return Docker-only names such as `redis-master`, which the host JVM cannot resolve. If you see:
+
+```text
+redis-master: nodename nor servname provided, or not known
+```
+
+then the application is mixing host and container networking. Either:
+
+1. Run the Spring service in Docker Compose for Sentinel failover, or
+2. Run Spring locally with `local-direct` and connect to host-published Redis at `localhost:6379`.
+
+Do not map the Docker hostname directly to `/etc/hosts` unless you also understand that Sentinel replicas and promoted
+masters may return different Docker IP addresses or service names. A local direct connection and a containerized Sentinel
+connection are separate testing modes.
 
 ## Inspect Redis Sentinel
 
@@ -163,3 +239,59 @@ Spring Data Redis does not need to know the data node's IP in advance. It asks S
 ./gradlew clean test
 ./gradlew bootJar
 ```
+
+# String (or omit "type"):
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo:string \
+  -H "Content-Type: application/json" \
+  -d '{"type": "STRING", "value": "hello redis", "ttlSeconds": 3600}'
+```
+
+# Hash:
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo:hash \
+  -H "Content-Type: application/json" \
+  -d '{"type": "HASH", "value": {"name": "Alice", "role": "admin", "tier": "pro"}, "ttlSeconds": 3600}'
+```
+
+# List:
+
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo-list:hash \
+  -H "Content-Type: application/json" \
+  -d '{"type": "LIST", "value": ["item1", "item2", "item3","item1"], "ttlSeconds": 3600}'
+```
+
+
+# Set (duplicates like "java" are automatically deduplicated by Redis):
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo:set \
+  -H "Content-Type: application/json" \
+  -d '{"type": "SET", "value": ["java", "spring", "redis", "java"], "ttlSeconds": 3600}'
+``` 
+# Sorted Set (ZSet):
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo:zset \
+  -H "Content-Type: application/json" \
+  -d '{"type": "ZSET", "value": [{"member": "alice", "score": 120.5}, {"member": "bob", "score": 95.0}], "ttlSeconds": 3600}'
+
+```
+
+# Stream:
+```bash
+curl -X PUT http://localhost:8095/api/cache/demo:stream \
+  -H "Content-Type: application/json" \
+  -d '{"type": "STREAM", "value": {"event": "order_created", "orderId": "ORD-901", "amount": "49.99"}, "ttlSeconds": 3600}'
+
+```
+
+
+# Read a value:
+```bash
+curl -i http://localhost:8095/api/cache/demo:string
+curl -i http://localhost:8095/api/cache/demo:hash
+curl -i http://localhost:8095/api/cache/demo-list:hash
+curl -i http://localhost:8095/api/cache/demo:set
+curl -i           http://localhost:8095/api/cache/demo:zset  
+```
+

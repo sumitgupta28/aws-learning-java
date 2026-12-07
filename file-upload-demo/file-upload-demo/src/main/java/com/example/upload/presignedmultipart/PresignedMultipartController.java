@@ -1,31 +1,29 @@
 package com.example.upload.presignedmultipart;
 
-import lombok.extern.slf4j.Slf4j;
-import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.IntStream;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.example.upload.storage.ObjectKeys;
 import com.example.upload.storage.S3StorageService;
 import com.example.upload.storage.UploadMethod;
 import com.example.upload.storage.UploadResult;
 import com.example.upload.web.InvalidUploadException;
 import com.example.upload.web.UploadNotFoundException;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 import software.amazon.awssdk.services.s3.model.CompletedPart;
+
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Option 4: S3 native multipart upload with one pre-signed URL per part.

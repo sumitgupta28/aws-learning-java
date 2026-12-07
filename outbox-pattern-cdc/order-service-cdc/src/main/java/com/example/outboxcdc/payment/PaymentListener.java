@@ -1,16 +1,10 @@
 package com.example.outboxcdc.payment;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.util.List;
-
-import org.springframework.stereotype.Component;
-
 import com.example.outboxcdc.order.Order;
 import com.example.outboxcdc.order.OrderStatus;
-
 import io.awspring.cloud.sqs.annotation.SqsListener;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
@@ -20,6 +14,10 @@ import software.amazon.awssdk.enhanced.dynamodb.model.TransactUpdateItemEnhanced
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
 
 /**
  * Stand-in for a payment service, fed by the EventBridge Pipe. Idempotent: the processed-event marker and the order

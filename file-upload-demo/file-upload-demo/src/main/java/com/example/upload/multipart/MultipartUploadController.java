@@ -1,9 +1,11 @@
 package com.example.upload.multipart;
 
+import com.example.upload.storage.ObjectKeys;
+import com.example.upload.storage.S3StorageService;
+import com.example.upload.storage.UploadMethod;
+import com.example.upload.storage.UploadResult;
+import com.example.upload.web.InvalidUploadException;
 import lombok.extern.slf4j.Slf4j;
-import java.io.IOException;
-import java.io.InputStream;
-
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,11 +13,8 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.example.upload.storage.ObjectKeys;
-import com.example.upload.storage.S3StorageService;
-import com.example.upload.storage.UploadMethod;
-import com.example.upload.storage.UploadResult;
-import com.example.upload.web.InvalidUploadException;
+import java.io.IOException;
+import java.io.InputStream;
 
 @RestController
 @RequestMapping("/api/uploads/multipart")

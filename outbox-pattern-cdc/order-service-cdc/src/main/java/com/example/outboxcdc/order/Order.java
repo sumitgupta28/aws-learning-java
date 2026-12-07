@@ -1,8 +1,5 @@
 package com.example.outboxcdc.order;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,6 +7,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
+
+import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * The only item the service writes. Attribute names matter: the Pipe input template reads

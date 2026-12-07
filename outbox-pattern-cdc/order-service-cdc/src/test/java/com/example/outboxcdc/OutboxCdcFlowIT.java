@@ -1,20 +1,5 @@
 package com.example.outboxcdc;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
-
-import java.math.BigDecimal;
-import java.net.URI;
-import java.time.Duration;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-
 import com.example.outboxcdc.order.Order;
 import com.example.outboxcdc.order.OrderService;
 import com.example.outboxcdc.order.OrderStatus;
@@ -22,7 +7,13 @@ import com.example.outboxcdc.order.PlaceOrderRequest;
 import com.example.outboxcdc.payment.PaymentEvent;
 import com.example.outboxcdc.payment.PaymentListener;
 import com.example.outboxcdc.payment.ProcessedEvent;
-
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
@@ -39,6 +30,13 @@ import software.amazon.awssdk.services.pipes.PipesClient;
 import software.amazon.awssdk.services.pipes.model.DynamoDBStreamStartPosition;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * End-to-end against a throwaway Floci container: service call, DynamoDB Stream, EventBridge Pipe, SQS,

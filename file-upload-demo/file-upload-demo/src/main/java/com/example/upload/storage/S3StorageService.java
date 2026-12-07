@@ -1,21 +1,19 @@
 package com.example.upload.storage;
 
-import java.io.InputStream;
-import java.net.URL;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-
-import org.springframework.stereotype.Service;
-
 import com.example.upload.config.AppProperties;
-
+import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CompletedPart;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+import java.io.InputStream;
+import java.net.URL;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
 
 @Service
 public class S3StorageService {

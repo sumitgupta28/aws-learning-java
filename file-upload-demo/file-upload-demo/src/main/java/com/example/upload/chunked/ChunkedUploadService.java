@@ -1,6 +1,17 @@
 package com.example.upload.chunked;
 
+import com.example.upload.chunked.ChunkedDtos.InitRequest;
+import com.example.upload.chunked.ChunkedDtos.StatusResponse;
+import com.example.upload.config.AppProperties;
+import com.example.upload.storage.ObjectKeys;
+import com.example.upload.storage.S3StorageService;
+import com.example.upload.storage.UploadMethod;
+import com.example.upload.storage.UploadResult;
+import com.example.upload.web.InvalidUploadException;
+import com.example.upload.web.UploadNotFoundException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
@@ -17,18 +28,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-
-import org.springframework.stereotype.Service;
-
-import com.example.upload.chunked.ChunkedDtos.InitRequest;
-import com.example.upload.chunked.ChunkedDtos.StatusResponse;
-import com.example.upload.config.AppProperties;
-import com.example.upload.storage.ObjectKeys;
-import com.example.upload.storage.S3StorageService;
-import com.example.upload.storage.UploadMethod;
-import com.example.upload.storage.UploadResult;
-import com.example.upload.web.InvalidUploadException;
-import com.example.upload.web.UploadNotFoundException;
 
 /**
  * Custom chunked upload: chunks are staged on local disk, then assembled in order

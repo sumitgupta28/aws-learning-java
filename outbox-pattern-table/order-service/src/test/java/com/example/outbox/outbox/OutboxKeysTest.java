@@ -1,11 +1,11 @@
 package com.example.outbox.outbox;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 import java.util.stream.IntStream;
 
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class OutboxKeysTest {
 

@@ -1,8 +1,8 @@
 package com.example.outbox.config;
 
-import java.time.Duration;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.time.Duration;
 
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(Tables tables, Sqs sqs, Outbox outbox) {

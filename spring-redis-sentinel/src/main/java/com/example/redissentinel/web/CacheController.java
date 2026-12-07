@@ -1,12 +1,7 @@
 package com.example.redissentinel.web;
 
-import com.example.redissentinel.cache.CacheDtos.PutRequest;
+import com.example.redissentinel.cache.CacheDtos;
 import com.example.redissentinel.cache.RedisCacheService;
-import java.net.URI;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +10,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/cache")
@@ -26,38 +25,29 @@ public class CacheController {
     }
 
     @PutMapping("/{key}")
-    public ResponseEntity<?> put(@PathVariable String key, @RequestBody PutRequest request) {
+    public ResponseEntity<?> put(@PathVariable String key, @RequestBody CacheDtos.PutRequest request) {
         if (request.value() == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "value is required"));
         }
+        CacheDtos.RedisValueType type =
+                request.type() != null ? request.type() : CacheDtos.RedisValueType.STRING;
+
         try {
-            cache.put(key, request.value(), request.ttlSeconds());
+            cache.put(key, type, request.value(), request.ttlSeconds());
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
 
-        Optional<Duration> ttl = cache.ttl(key);
-        Instant expiresAt = ttl.map(duration -> Instant.now().plus(duration)).orElse(null);
-        Map<String, Object> body = Map.of(
-                "key", key,
-                "value", request.value(),
-                "ttlSeconds", ttl.map(Duration::getSeconds).orElse(-1L),
-                "expiresAt", expiresAt == null ? "" : expiresAt.toString());
-        return ResponseEntity.created(URI.create("/api/cache/" + key)).body(body);
+        Duration ttl = cache.ttl(key).orElse(null);
+        CacheDtos.CacheValue responseBody = CacheDtos.CacheValue.from(key, type, request.value(), ttl);
+        return ResponseEntity.created(URI.create("/api/cache/" + key)).body(responseBody);
     }
 
     @GetMapping("/{key}")
     public ResponseEntity<?> get(@PathVariable String key) {
-        Optional<String> value = cache.get(key);
-        if (value.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Optional<Duration> ttl = cache.ttl(key);
-        return ResponseEntity.ok(Map.of(
-                "key", key,
-                "value", value.orElseThrow(),
-                "ttlSeconds", ttl.map(Duration::getSeconds).orElse(-1L)));
+        return cache.get(key)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{key}")

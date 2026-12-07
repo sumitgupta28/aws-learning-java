@@ -1,13 +1,13 @@
 package com.example.outbox.payment;
 
-import java.time.Instant;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
+
+import java.time.Instant;
 
 /** Marks an event id as already applied by the payment listener (consumer-side idempotency). */
 @DynamoDbBean

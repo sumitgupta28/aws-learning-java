@@ -1,7 +1,10 @@
 package com.example.upload.chunked;
 
-import java.io.InputStream;
-
+import com.example.upload.chunked.ChunkedDtos.InitRequest;
+import com.example.upload.chunked.ChunkedDtos.InitResponse;
+import com.example.upload.chunked.ChunkedDtos.StatusResponse;
+import com.example.upload.storage.UploadResult;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,12 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.upload.chunked.ChunkedDtos.InitRequest;
-import com.example.upload.chunked.ChunkedDtos.InitResponse;
-import com.example.upload.chunked.ChunkedDtos.StatusResponse;
-import com.example.upload.storage.UploadResult;
-
-import jakarta.validation.Valid;
+import java.io.InputStream;
 
 @RestController
 @RequestMapping("/api/uploads/chunked")

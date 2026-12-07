@@ -6,9 +6,8 @@ spring:
     name: spring-redis-sentinel
   data:
     redis:
-      sentinel:
-        master: ${REDIS_SENTINEL_MASTER:mymaster}
-        nodes: ${REDIS_SENTINEL_NODES:localhost:26379,localhost:26380,localhost:26381}
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
       timeout: 2s
       lettuce:
         shutdown-timeout: 100ms

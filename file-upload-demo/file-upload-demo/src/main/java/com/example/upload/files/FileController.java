@@ -1,13 +1,12 @@
 package com.example.upload.files;
 
-import java.util.List;
-
+import com.example.upload.storage.S3StorageService;
+import com.example.upload.storage.StoredFile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.upload.storage.S3StorageService;
-import com.example.upload.storage.StoredFile;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/files")

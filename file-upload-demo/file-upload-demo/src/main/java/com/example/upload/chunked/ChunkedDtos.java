@@ -1,10 +1,10 @@
 package com.example.upload.chunked;
 
-import java.util.List;
-
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+
+import java.util.List;
 
 public final class ChunkedDtos {
 

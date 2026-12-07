@@ -1,22 +1,20 @@
 package com.example.upload.presigned;
 
-import java.time.Instant;
-
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.example.upload.storage.ObjectKeys;
 import com.example.upload.storage.S3StorageService;
 import com.example.upload.storage.UploadMethod;
 import com.example.upload.storage.UploadResult;
 import com.example.upload.web.InvalidUploadException;
 import com.example.upload.web.UploadNotFoundException;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/uploads/presigned")

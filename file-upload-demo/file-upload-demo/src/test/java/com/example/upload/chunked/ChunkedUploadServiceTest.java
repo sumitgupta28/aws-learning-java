@@ -1,5 +1,23 @@
 package com.example.upload.chunked;
 
+import com.example.upload.chunked.ChunkedDtos.InitRequest;
+import com.example.upload.config.AppProperties;
+import com.example.upload.storage.S3StorageService;
+import com.example.upload.storage.UploadMethod;
+import com.example.upload.storage.UploadResult;
+import com.example.upload.web.InvalidUploadException;
+import com.example.upload.web.UploadNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,25 +28,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicReference;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import com.example.upload.chunked.ChunkedDtos.InitRequest;
-import com.example.upload.config.AppProperties;
-import com.example.upload.storage.S3StorageService;
-import com.example.upload.storage.UploadMethod;
-import com.example.upload.storage.UploadResult;
-import com.example.upload.web.InvalidUploadException;
-import com.example.upload.web.UploadNotFoundException;
 
 class ChunkedUploadServiceTest {
 
