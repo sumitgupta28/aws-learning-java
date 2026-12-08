@@ -1,0 +1,39 @@
+.app-shell { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: 32px; letter-spacing: -1px; }
+.eyebrow { color: #6d7485; font-size: 12px; font-weight: 800; letter-spacing: 1.4px; margin-bottom: 5px; }
+.connection { display: inline-flex; align-items: center; gap: 8px; background: white; border-radius: 999px; padding: 8px 12px; font-size: 13px; }
+.connection i { width: 8px; height: 8px; border-radius: 50%; background: #e7a43a; }
+.connection.connected i { background: #23a566; box-shadow: 0 0 0 4px #dff3e8; }
+.content-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
+aside { display: flex; flex-direction: column; gap: 14px; }
+.create-card, .order-list, .tracking-panel { background: white; border-radius: 18px; box-shadow: 0 12px 32px rgba(53, 67, 94, .08); }
+.create-card { padding: 18px; }
+.create-card h2 { font-size: 18px; }
+.create-card label { display: grid; gap: 6px; color: #697185; font-size: 12px; font-weight: 700; margin-top: 12px; }
+.create-card input { width: 100%; border: 1px solid #dde2ea; border-radius: 9px; padding: 10px; color: #172033; }
+.create-card button { width: 100%; margin-top: 14px; border: 0; border-radius: 9px; padding: 11px; background: #276ef1; color: white; font-weight: 800; }
+.order-list { max-height: 430px; overflow: auto; padding: 8px; }
+.order-row { width: 100%; display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; border-radius: 10px; padding: 11px; text-align: left; color: #172033; }
+.order-row.active { background: #edf4ff; }
+.order-row span { display: grid; }
+.order-row small { color: #697185; margin-top: 3px; }
+.order-row em { font-size: 10px; font-style: normal; color: #276ef1; background: white; border-radius: 999px; padding: 5px 7px; }
+.tracking-panel { padding: 16px; }
+.map-card { position: relative; height: 420px; overflow: hidden; border-radius: 13px; background: #e9edf1; }
+.map-card svg { width: 100%; height: 100%; }
+.road { fill: none; stroke: #fff; stroke-width: 22; stroke-linecap: round; }
+.road.major { stroke-width: 30; }
+.route { fill: none; stroke: #276ef1; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 12 12; }
+.origin { fill: #172033; stroke: white; stroke-width: 5; }.destination { fill: #23a566; stroke: white; stroke-width: 5; }
+.courier-pulse { fill: rgba(39, 110, 241, .18); }.courier { fill: #276ef1; stroke: white; stroke-width: 5; }
+.map-label { position: absolute; background: white; border-radius: 7px; padding: 6px 9px; font-size: 12px; font-weight: 800; box-shadow: 0 4px 12px rgba(23,32,51,.12); }
+.origin-label { left: 38px; bottom: 67px; }.destination-label { right: 54px; top: 45px; }
+.details-card { display: grid; grid-template-columns: 1fr 220px; gap: 20px; align-items: center; padding: 18px 4px 12px; }
+.details-card h2 { font-size: 20px; margin-bottom: 5px; }.courier { color: #697185; font-size: 13px; }
+.progress-area { border-left: 1px solid #edf0f5; padding-left: 20px; }.progress-copy { display: flex; justify-content: space-between; align-items: baseline; }.progress-copy b { font-size: 24px; }.progress-copy span { color: #697185; font-size: 12px; }
+.progress-track { height: 7px; border-radius: 999px; background: #edf0f5; margin-top: 8px; overflow: hidden; }.progress-track i { display: block; height: 100%; border-radius: 999px; background: #276ef1; transition: width .7s ease; }
+.actions { display: flex; gap: 8px; padding-top: 8px; }.actions button { border: 1px solid #dde2ea; background: white; border-radius: 8px; padding: 9px 12px; color: #172033; }.actions .primary { border-color: #276ef1; background: #276ef1; color: white; }.actions .danger { color: #c33d3d; }
+.empty { display: grid; place-items: center; min-height: 560px; color: #697185; }
+@media (max-width: 800px) { .content-grid { grid-template-columns: 1fr; }.map-card { height: 320px; }.details-card { grid-template-columns: 1fr; }.progress-area { border-left: 0; padding-left: 0; }.actions { flex-wrap: wrap; } }

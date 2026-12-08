@@ -1,0 +1,16 @@
+server:
+  port: ${SERVER_PORT:8096}
+
+logging:
+  level:
+    com.example.websocket: DEBUG
+
+spring:
+  application:
+    name: spring-boot-websocket
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
