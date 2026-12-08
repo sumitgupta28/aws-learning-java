@@ -1,0 +1,13 @@
+server:
+  port: 8080
+
+app:
+  s3:
+    bucket: media-bucket
+    endpoint: ${AWS_S3_ENDPOINT:http://localhost:4566}
+  cdn:
+    base-url: ${CDN_BASE_URL:http://localhost:4567}
+
+logging:
+  level:
+    com.example.cdn: DEBUG

@@ -1,8 +1,10 @@
-# Java / Gradle (all modules and subprojects)
+# Java / Gradle / Maven (all modules and subprojects)
 .gradle/
 **/.gradle/
 build/
 **/build/
+target/
+**/target/
 out/
 **/out/
 *.class
@@ -28,6 +30,9 @@ tfplan
 tfplan.txt
 *.tfvars
 *.tfvars.json
+crash.log
+crash.*.log
+.terragrunt-cache/
 !*.tfvars.example
 !*.tfvars.aws.example
 
@@ -36,6 +41,13 @@ tfplan.txt
 .env.*
 !.env.example
 *.local
+*.bak
+*.swp
+*.swo
+*~
+.aws/
+aws-credentials
+credentials
 *.pem
 *.key
 
@@ -49,6 +61,11 @@ replay_pid*.log
 # IDE / OS
 .idea/
 **/.idea/
+.factorypath
+.classpath
+.project
+.settings/
+**/.settings/
 *.iml
 *.ipr
 *.iws

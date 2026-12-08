@@ -41,3 +41,8 @@
   are meaningful and provide context and application flow can be traced easily.
 - ensure that all public methods have Javadoc comments explaining their purpose, parameters, and return values.
 - Use `Optional` for return types in service methods when a value may be absent, instead of returning `null`.
+
+### Code Commit Guidelines
+- Use imperative mood in commit messages (e.g., "Add feature" instead of "Added feature").
+- Include a brief description of the change in the commit message.
+- .gitignore should be used to exclude files that are not relevant to the project (e.g., IDE files, build artifacts).
