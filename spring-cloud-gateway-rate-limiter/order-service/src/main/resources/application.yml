@@ -1,0 +1,23 @@
+server:
+  port: ${SERVER_PORT:8097}
+  shutdown: graceful
+
+spring:
+  application:
+    name: order-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+
+logging:
+  level:
+    root: INFO
+    com.example.order: DEBUG

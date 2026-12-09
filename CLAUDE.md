@@ -17,6 +17,9 @@ running Gradle/npm/Terraform.
 | `rest-grpc-communication/` | `order-service/`, `payment-service/`, `proto-contracts/` (Gradle **multi-project** root is `rest-grpc-communication/`) | Gradle **Groovy**, `net.devh` gRPC starter, protobuf Gradle plugin, JPA + Flyway + Postgres | 8094 (container 8080) + payment gRPC 9090 / actuator 8082 / 5177; own Postgres on host 5433 | Postgres; optional Helm/Kubernetes |
 | `spring-redis-sentinel/` | root Spring Boot app | Gradle **Groovy**, Spring Data Redis / Lettuce | 8095 / none | Redis master, two replicas, three Sentinels |
 | `spring-temporal/` | root Spring Boot app | Gradle **Groovy**, plain Temporal Java SDK 1.22.2 | 9191 / Swagger UI 9191; Temporal Web UI 8089 | Temporal server and Postgres |
+| `spring-cloud-gateway-rate-limiter/` | module root | Docker Compose Redis primary/replica/Insight + two Spring services | 8080, 8097, 6379, 6380, 5540 | Redis primary/replica |
+| `spring-cloud-gateway-rate-limiter/rate-limiter-backend/` | root Spring Boot gateway app | Gradle **Groovy**, Spring Cloud Gateway + Reactive Redis | 8080 / Redis Insight 5540 in Helm | Redis primary/replica and order-service |
+| `spring-cloud-gateway-rate-limiter/order-service/` | root Spring Boot app | Gradle **Groovy**, Spring Web MVC + Actuator | 8097 / none | Standalone downstream REST service |
 | `aws-cdn-demo/` | `backend/` | Gradle **Groovy**, Spring Boot 3.5, AWS SDK v2 S3/S3Presigner + one React/Vite app | 8080 / 5173 (`/uploader`, `/consumer`) | Floci S3 on 4566 + local CDN proxy on 4567 |
 | `spring-boot-websocket/` | root Spring Boot app | Gradle **Groovy**, STOMP/SockJS WebSocket + React/Vite | 8096 / 5178 | None; in-memory demo |
 

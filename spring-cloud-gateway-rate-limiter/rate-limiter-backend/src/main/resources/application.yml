@@ -1,0 +1,64 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: rate-limiter-backend
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  main:
+    web-application-type: reactive
+  data:
+    redis:
+      host: ${REDIS_PRIMARY_HOST:127.0.0.1}
+      port: ${REDIS_PRIMARY_PORT:6379}
+      password: ${REDIS_PASSWORD:gateway-secret}
+      timeout: ${REDIS_COMMAND_TIMEOUT_SECONDS:2}s
+      lettuce:
+        pool:
+          enabled: true
+          max-active: ${REDIS_POOL_MAX_ACTIVE:32}
+          max-idle: ${REDIS_POOL_MAX_IDLE:16}
+          min-idle: ${REDIS_POOL_MIN_IDLE:4}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: downstream-api
+              uri: ${DOWNSTREAM_SERVICE_URI:http://localhost:8097}
+              predicates:
+                - Path=/api/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_LIMIT_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: ${RATE_LIMIT_REQUESTED_TOKENS:1}
+                    key-resolver: "#{@userKeyResolver}"
+                - StripPrefix=0
+
+gateway:
+  rate-limit:
+    replenish-rate: ${RATE_LIMIT_REPLENISH_RATE:10}
+    burst-capacity: ${RATE_LIMIT_BURST_CAPACITY:20}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  health:
+    redis:
+      enabled: true
+
+logging:
+  level:
+    com.example.gateway: DEBUG
+    org.springframework.cloud.gateway: INFO

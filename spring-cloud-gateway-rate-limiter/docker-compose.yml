@@ -1,0 +1,59 @@
+services:
+  redis-primary:
+    image: redis:7.4-alpine
+    container_name: gateway-redis-primary
+    command:
+      - redis-server
+      - --appendonly
+      - yes
+      - --requirepass
+      - gateway-secret
+      - --masterauth
+      - gateway-secret
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-primary-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a gateway-secret --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-replica:
+    image: redis:7.4-alpine
+    container_name: gateway-redis-replica
+    depends_on:
+      redis-primary:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - redis-server --appendonly yes --requirepass gateway-secret --masterauth gateway-secret --replicaof redis-primary 6379
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-replica-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a gateway-secret --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: gateway-redis-insight
+    depends_on:
+      redis-primary:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    ports:
+      - "5540:5540"
+    volumes:
+      - redis-insight-data:/data
+
+volumes:
+  redis-primary-data:
+  redis-replica-data:
+  redis-insight-data:

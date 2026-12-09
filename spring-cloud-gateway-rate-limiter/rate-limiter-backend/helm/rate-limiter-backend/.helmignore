@@ -1,0 +1,6 @@
+# Helm packaging exclusions
+.git/
+.gitignore
+.DS_Store
+*.tgz
+*.tmp

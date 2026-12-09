@@ -1,0 +1,84 @@
+replicaCount: 3
+
+image:
+  repository: rate-limiter-backend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+orderService:
+  image:
+    repository: order-service
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  servicePort: 8097
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+gateway:
+  serverPort: 8080
+  downstreamUri: http://order-service:8097
+  redisPrimaryHost: redis-primary
+  redisPrimaryPort: 6379
+  redisReplicaHost: redis-replicas
+  redisReplicaPort: 6379
+  redisCommandTimeoutSeconds: 2
+  redisPoolMaxActive: 32
+  redisPoolMaxIdle: 16
+  redisPoolMinIdle: 4
+  replenishRate: 10
+  burstCapacity: 20
+  requestedTokens: 1
+
+redis:
+  image:
+    repository: redis
+    tag: 7.4-alpine
+  password: change-me-in-production
+  primary:
+    storage: 2Gi
+  replica:
+    storage: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redisInsight:
+  enabled: true
+  image:
+    repository: redis/redisinsight
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5540
+  storage: 1Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+terminationGracePeriodSeconds: 45

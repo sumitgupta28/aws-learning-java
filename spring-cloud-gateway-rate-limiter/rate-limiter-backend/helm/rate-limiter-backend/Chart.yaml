@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rate-limiter-backend
+description: Reactive Spring Cloud Gateway with distributed Redis rate limiting
+version: 0.1.0
+appVersion: "1.0.0"
+type: application

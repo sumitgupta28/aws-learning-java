@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rate-limiter-backend.fullname" . }}
+  labels:
+    {{- include "rate-limiter-backend.labels" . | nindent 4 }}
+data:
+  SERVER_PORT: {{ .Values.gateway.serverPort | quote }}
+  DOWNSTREAM_SERVICE_URI: {{ .Values.gateway.downstreamUri | quote }}
+  REDIS_PRIMARY_HOST: {{ .Values.gateway.redisPrimaryHost | quote }}
+  REDIS_PRIMARY_PORT: {{ .Values.gateway.redisPrimaryPort | quote }}
+  REDIS_REPLICA_HOST: {{ .Values.gateway.redisReplicaHost | quote }}
+  REDIS_REPLICA_PORT: {{ .Values.gateway.redisReplicaPort | quote }}
+  REDIS_COMMAND_TIMEOUT_SECONDS: {{ .Values.gateway.redisCommandTimeoutSeconds | quote }}
+  REDIS_POOL_MAX_ACTIVE: {{ .Values.gateway.redisPoolMaxActive | quote }}
+  REDIS_POOL_MAX_IDLE: {{ .Values.gateway.redisPoolMaxIdle | quote }}
+  REDIS_POOL_MIN_IDLE: {{ .Values.gateway.redisPoolMinIdle | quote }}
+  RATE_LIMIT_REPLENISH_RATE: {{ .Values.gateway.replenishRate | quote }}
+  RATE_LIMIT_BURST_CAPACITY: {{ .Values.gateway.burstCapacity | quote }}
+  RATE_LIMIT_REQUESTED_TOKENS: {{ .Values.gateway.requestedTokens | quote }}

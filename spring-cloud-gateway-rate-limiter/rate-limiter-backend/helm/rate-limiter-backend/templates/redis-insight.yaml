@@ -1,0 +1,59 @@
+{{- if .Values.redisInsight.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-insight-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.redisInsight.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-insight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-insight
+  template:
+    metadata:
+      labels:
+        app: redis-insight
+    spec:
+      containers:
+        - name: redis-insight
+          image: "{{ .Values.redisInsight.image.repository }}:{{ .Values.redisInsight.image.tag }}"
+          imagePullPolicy: {{ .Values.redisInsight.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 5540
+          env:
+            - name: RI_APP_HOST
+              value: "0.0.0.0"
+            - name: RI_APP_PORT
+              value: "5540"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: redis-insight-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-insight
+spec:
+  type: {{ .Values.redisInsight.service.type }}
+  selector:
+    app: redis-insight
+  ports:
+    - name: http
+      port: {{ .Values.redisInsight.service.port }}
+      targetPort: 5540
+{{- end }}
