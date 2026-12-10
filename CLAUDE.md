@@ -21,6 +21,7 @@ running Gradle/npm/Terraform.
 | `spring-cloud-gateway-rate-limiter/rate-limiter-backend/` | root Spring Boot gateway app | Gradle **Groovy**, Spring Cloud Gateway + Reactive Redis | 8080 / Redis Insight 5540 in Helm | Redis primary/replica and order-service |
 | `spring-cloud-gateway-rate-limiter/order-service/` | root Spring Boot app | Gradle **Groovy**, Spring Web MVC + Actuator | 8097 / none | Standalone downstream REST service |
 | `aws-cdn-demo/` | `backend/` | Gradle **Groovy**, Spring Boot 3.5, AWS SDK v2 S3/S3Presigner + one React/Vite app | 8080 / 5173 (`/uploader`, `/consumer`) | Floci S3 on 4566 + local CDN proxy on 4567 |
+| `geopulse-dispatch/` | `geopulse-dispatch-backend/` | Gradle **Groovy**, Spring Boot 3.5, PostgreSQL/PostGIS/pgvector + React/Vite | 8098 / 5175 | PostgreSQL 16, PostGIS, pgvector |
 | `spring-boot-websocket/` | root Spring Boot app | Gradle **Groovy**, STOMP/SockJS WebSocket + React/Vite | 8096 / 5178 | None; in-memory demo |
 
 Shared backend stack: Java 21 (Gradle toolchain), Spring Boot 3.5, and Lombok + `@Slf4j` unless noted otherwise.

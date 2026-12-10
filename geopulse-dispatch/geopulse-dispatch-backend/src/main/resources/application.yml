@@ -1,0 +1,27 @@
+server:
+  port: ${SERVER_PORT:8098}
+  shutdown: graceful
+
+spring:
+  application:
+    name: geopulse-dispatch-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/geopulse}
+    username: ${SPRING_DATASOURCE_USERNAME:geopulse}
+    password: ${SPRING_DATASOURCE_PASSWORD:geopulse}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.geopulse.dispatch: DEBUG

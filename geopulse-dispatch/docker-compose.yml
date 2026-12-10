@@ -1,0 +1,37 @@
+services:
+  postgres:
+    build:
+      context: ./postgres
+    container_name: geopulse-postgres
+    environment:
+      POSTGRES_DB: geopulse
+      POSTGRES_USER: geopulse
+      POSTGRES_PASSWORD: geopulse
+    ports:
+      - "5434:5432"
+    shm_size: 1g
+    volumes:
+      - geopulse-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geopulse -d geopulse"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./geopulse-dispatch-backend
+    container_name: geopulse-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/geopulse
+      SPRING_DATASOURCE_USERNAME: geopulse
+      SPRING_DATASOURCE_PASSWORD: geopulse
+      SERVER_PORT: 8098
+    ports:
+      - "8098:8098"
+
+volumes:
+  geopulse-postgres-data:
