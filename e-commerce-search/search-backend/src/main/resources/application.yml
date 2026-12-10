@@ -1,0 +1,25 @@
+server:
+  port: 8099
+
+spring:
+  application:
+    name: search-backend
+  datasource:
+    url: jdbc:postgresql://localhost:5434/search
+    username: search
+    password: search
+  flyway:
+    enabled: true
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+      show-sql: true
+      format_sql: true
+
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:5179
+      - http://127.0.0.1:5179

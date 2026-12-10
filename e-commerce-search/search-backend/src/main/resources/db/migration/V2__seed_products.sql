@@ -1,0 +1,21 @@
+-- Categories: 1 Audio, 2 Wearables, 3 Home & Kitchen, 4 Outdoors, 5 Computing
+INSERT INTO products (category_id, price, name, description, tags, attributes) VALUES
+(1, 199.99, 'AeroSound Pro Headphones', 'Over-ear wireless headphones with active noise cancelling and 30 hour battery life.', '{wireless,bluetooth,noise-canceling}', '{"color": "black", "battery_hours": 30}'),
+(1, 129.00, 'AeroSound Lite Earbuds', 'Compact true wireless earbuds with a pocketable charging case and clear calls.', '{wireless,bluetooth}', '{"color": "white", "battery_hours": 24}'),
+(1, 79.50, 'SplashBeat Portable Speaker', 'Rugged waterproof bluetooth speaker with deep bass for the pool or beach.', '{wireless,waterproof,bluetooth}', '{"color": "blue", "battery_hours": 12}'),
+(1, 349.00, 'StudioMax Reference Headphones', 'Wired studio headphones with balanced sound and detachable cable.', '{wired}', '{"color": "black", "impedance_ohm": 80}'),
+(1, 59.99, 'QuietBuds Sport', 'Sweatproof sport earbuds with secure ear hooks and noise isolation.', '{wireless,waterproof,bluetooth}', '{"color": "silver", "battery_hours": 8}'),
+(2, 249.00, 'PulseWatch Series 5', 'Smartwatch with heart rate tracking, GPS and swim-proof design.', '{waterproof,bluetooth,gps}', '{"color": "black", "battery_hours": 48}'),
+(2, 89.95, 'StepTrack Fitness Band', 'Slim fitness band that tracks steps, sleep and workouts for a week per charge.', '{waterproof,bluetooth}', '{"color": "silver", "battery_hours": 168}'),
+(2, 399.00, 'PulseWatch Ultra', 'Premium titanium smartwatch with dive depth gauge and long battery.', '{waterproof,bluetooth,gps}', '{"color": "silver", "battery_hours": 72}'),
+(3, 149.00, 'BrewMaster Smart Coffee Maker', 'Wi-Fi coffee maker with programmable brewing and a thermal carafe.', '{smart,wifi}', '{"color": "black", "capacity_cups": 12}'),
+(3, 39.99, 'FreshSeal Glass Containers', 'Set of ten glass food storage containers with airtight lids.', '{dishwasher-safe}', '{"color": "white", "pieces": 10}'),
+(3, 219.00, 'AirCrisp Digital Air Fryer', 'Six quart air fryer with eight presets for crispy meals using little oil.', '{smart,dishwasher-safe}', '{"color": "silver", "capacity_liters": 5.7}'),
+(4, 119.00, 'TrailLite Waterproof Backpack', 'Thirty liter hiking backpack with waterproof shell and padded straps.', '{waterproof,lightweight}', '{"color": "black", "capacity_liters": 30}'),
+(4, 64.00, 'SummitGlow Camping Lantern', 'Rechargeable wireless LED lantern, waterproof and bright for camp sites.', '{wireless,waterproof,lightweight}', '{"color": "white", "battery_hours": 40}'),
+(4, 189.00, 'NomadTent 2P', 'Two person lightweight tent that pitches in minutes and resists heavy rain.', '{waterproof,lightweight}', '{"color": "green", "weight_kg": 2.1}'),
+(5, 1299.00, 'ZenBook Air 14 Laptop', 'Thin and light 14 inch laptop with all-day battery and bright display.', '{lightweight,wifi,bluetooth}', '{"color": "silver", "battery_hours": 18}'),
+(5, 49.99, 'GlideMouse Wireless', 'Ergonomic wireless mouse with silent clicks and bluetooth pairing.', '{wireless,bluetooth}', '{"color": "black", "battery_hours": 400}'),
+(5, 109.00, 'TypeWave Mechanical Keyboard', 'Compact mechanical keyboard with hot-swappable switches, wireless or wired.', '{wireless,bluetooth,wired}', '{"color": "white", "battery_hours": 120}'),
+(5, 279.00, 'ClearView 27 Monitor', 'Twenty-seven inch 4K monitor with USB-C charging and an adjustable stand.', '{wired}', '{"color": "black", "resolution": "4K"}'),
+(1, 159.00, 'NoiseAway Travel Earbuds', 'Wireless earbuds with adaptive noise-canceling designed for flights and commutes.', '{wireless,bluetooth,noise-canceling}', '{"color": "silver", "battery_hours": 28}');
