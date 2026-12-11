@@ -67,6 +67,7 @@ public class ShardMigrationService {
         }
         final List<String> targetShards = new ArrayList<>(state.config().primaryShards());
         targetShards.add(newShardId);
+        progress.set(MigrationProgress.idle());
         final RingState updated = topologyManager.updateTarget(targetShards, ShardMode.DUAL_WRITE);
         auditLog.record("DUAL-WRITE", null, newShardId, null, "Scale-out prepared; target ring enabled");
         return updated;
@@ -89,6 +90,7 @@ public class ShardMigrationService {
         final List<String> targetShards = state.config().primaryShards().stream()
                 .filter(shardId -> !shardId.equals(removeShardId))
                 .toList();
+        progress.set(MigrationProgress.idle());
         final RingState updated = topologyManager.updateTarget(targetShards, ShardMode.DUAL_WRITE);
         auditLog.record("DUAL-WRITE", null, removeShardId, null, "Scale-in prepared; target ring excludes shard");
         return updated;

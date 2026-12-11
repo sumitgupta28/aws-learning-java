@@ -65,4 +65,4 @@ export interface MigrationResponse {
   finishedAt: string | null
 }
 
-export type ScaleAction = { kind: 'add'; shardId: 'pg-shard-4' } | { kind: 'remove'; shardId: 'pg-shard-3' }
+export type ScaleAction = { kind: 'add' | 'remove'; shardId: string }

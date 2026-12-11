@@ -26,6 +26,8 @@ const STEPS: { id: PipelineStep; title: string }[] = [
 
 export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }: Props) {
   const [scaleAction, setScaleAction] = useState<ScaleAction | null>(null)
+  const [selectedAddShard, setSelectedAddShard] = useState('')
+  const [selectedRemoveShard, setSelectedRemoveShard] = useState('')
   const [completedStep, setCompletedStep] = useState(-1)
   const [busy, setBusy] = useState<PipelineStep | 'seed' | null>(null)
 
@@ -53,9 +55,15 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
   const activeMigration = cluster?.topology.mode === 'DUAL_WRITE'
   const step = completedStep + 1
   const progress = cluster?.migration
-  const shards = cluster?.topology.primaryShards ?? []
-  const canAdd = !activeMigration && !shards.includes('pg-shard-4')
-  const canRemove = !activeMigration && shards.includes('pg-shard-3') && shards.length > 1
+  const primaryShards = cluster?.topology.primaryShards ?? []
+  const addableShards = (cluster?.shards ?? [])
+    .filter(shard => shard.status === 'STANDBY')
+    .map(shard => shard.shardId)
+  const removableShards = primaryShards
+  const addShard = addableShards.includes(selectedAddShard) ? selectedAddShard : (addableShards[0] ?? '')
+  const removeShard = removableShards.includes(selectedRemoveShard) ? selectedRemoveShard : (removableShards[0] ?? '')
+  const canAdd = !activeMigration && addShard !== ''
+  const canRemove = !activeMigration && removeShard !== '' && primaryShards.length > 1
 
   const handleStep = () => {
     if (!scaleAction) return
@@ -112,22 +120,47 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
           >
             <Users size={14} /> Seed 1,000 Users
           </button>
-          <button
-            type="button"
-            disabled={!canAdd || busy !== null}
-            onClick={() => start({ kind: 'add', shardId: 'pg-shard-4' })}
-            className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-2.5 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Server size={14} /> Add pg-shard-4
-          </button>
-          <button
-            type="button"
-            disabled={!canRemove || busy !== null}
-            onClick={() => start({ kind: 'remove', shardId: 'pg-shard-3' })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 px-2.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Trash2 size={14} /> Remove pg-shard-3
-          </button>
+          <div className="flex items-center overflow-hidden rounded-md border border-indigo-200 bg-white">
+            <label className="sr-only" htmlFor="add-shard">Standby shard to add</label>
+            <select
+              id="add-shard"
+              value={addShard}
+              disabled={addableShards.length === 0 || activeMigration || busy !== null}
+              onChange={event => setSelectedAddShard(event.target.value)}
+              className="h-8 bg-white px-2 text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400"
+            >
+              {addableShards.length === 0 && <option value="">No standby shards</option>}
+              {addableShards.map(shardId => <option key={shardId} value={shardId}>{shardId}</option>)}
+            </select>
+            <button
+              type="button"
+              disabled={!canAdd || busy !== null}
+              onClick={() => start({ kind: 'add', shardId: addShard })}
+              className="inline-flex h-8 items-center gap-1.5 bg-indigo-600 px-2.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Server size={14} /> Add
+            </button>
+          </div>
+          <div className="flex items-center overflow-hidden rounded-md border border-rose-200 bg-white">
+            <label className="sr-only" htmlFor="remove-shard">Primary shard to remove</label>
+            <select
+              id="remove-shard"
+              value={removeShard}
+              disabled={primaryShards.length <= 1 || activeMigration || busy !== null}
+              onChange={event => setSelectedRemoveShard(event.target.value)}
+              className="h-8 bg-white px-2 text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400"
+            >
+              {removableShards.map(shardId => <option key={shardId} value={shardId}>{shardId}</option>)}
+            </select>
+            <button
+              type="button"
+              disabled={!canRemove || busy !== null}
+              onClick={() => start({ kind: 'remove', shardId: removeShard })}
+              className="inline-flex h-8 items-center gap-1.5 border-l border-rose-200 px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Trash2 size={14} /> Remove
+            </button>
+          </div>
         </div>
       </div>
 

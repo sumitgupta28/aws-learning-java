@@ -49,6 +49,40 @@ If upgrading from the previous host-port **5435** mapping, run `docker compose u
 recreate only that container with port 5434, then restart the backend to load its new configuration. The named database
 volume is retained; do not remove volumes if you need the data. A container recreation briefly interrupts that shard.
 
+### Inspect Redis without RedisInsight
+
+RedisInsight is not required. Read the persisted ring configuration with `redis-cli` inside the Redis container:
+
+```bash
+docker exec -it redis-coordinator redis-cli
+GET shard:ring:config
+```
+
+For a one-line command:
+
+```bash
+docker exec redis-coordinator redis-cli --raw GET shard:ring:config
+```
+
+If `jq` is installed, format the JSON response:
+
+```bash
+docker exec redis-coordinator redis-cli --raw GET shard:ring:config | jq
+```
+
+If `redis-cli` is installed on the host, query the published port directly:
+
+```bash
+redis-cli -h localhost -p 6379 --raw GET shard:ring:config | jq
+```
+
+To watch topology updates published during prepare and cutover operations:
+
+```bash
+docker exec -it redis-coordinator redis-cli
+SUBSCRIBE shard-ring-updates
+```
+
 ## Run the application
 
 Requires Java 21 and Node.js. The backend listens on port 8080 and the frontend dev server on port 5173.
@@ -234,10 +268,10 @@ deletes demo copies; it does not reconcile divergent values.
   orphan copies, including those left after an incomplete cleanup or a failed write, can win over newer primary
   data. The scan does not filter source rows to only those currently owned by that source. Cleanup before another
   migration is essential, but is not enforced and does not repair divergent target values.
-- **Migration-version safety:** progress is not reset when a new migration is prepared and is not associated with a
-  topology version. After an earlier successful backfill, the API can permit cutover of a newly prepared migration
-  before its own backfill. Cleanup is permitted in any `NORMAL` state, including before a cutover. Always execute
-  each step explicitly and verify the current migration; do not rely on these guards as a data-safety guarantee.
+- **Migration-version safety:** preparing a new migration resets local progress to `IDLE`, but progress is still not
+  associated with a durable topology version. Cleanup is permitted in any `NORMAL` state, including before a cutover.
+  Always execute each step explicitly and verify the current migration; do not rely on these guards as a data-safety
+  guarantee.
 - **Process restart and UI recovery:** topology persists in Redis, but migration progress, lock state, audit events and
   dashboard wizard selection do not. A restart during dual-write loses progress; rerun backfill through the API
   before cutover. A browser refresh or reset can lose the wizard's active step, so the dashboard alone cannot always
@@ -257,5 +291,6 @@ deletes demo copies; it does not reconcile divergent values.
 - **Security and operations:** the application has no authentication or authorization for profile or destructive
   admin APIs. Credentials, ports and CORS are for local use only. There is no TLS, backups, audit persistence,
   automatic schema migration of existing volumes, or production deployment configuration.
-- **Interface scope:** the dashboard has a dark audit console but no dark/light theme toggle; its quick actions are
-  limited to adding shard 4 and removing shard 3. Manual API parameters can select other configured shards.
+- **Interface scope:** the dashboard has a dark audit console but no dark/light theme toggle. The migration controls
+  list only currently standby shards as add candidates and current primary shards as remove candidates; API callers
+  remain responsible for validating the intended migration sequence.
