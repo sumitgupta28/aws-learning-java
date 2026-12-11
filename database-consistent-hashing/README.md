@@ -66,15 +66,88 @@ Run `./gradlew test` from `backend/` and `npm run lint && npm run build` from `f
 | `GET /api/users/{userId}` | Read from the current primary-ring owner; returns 404 if absent. |
 | `POST /api/users/seed?count=1000` | Upsert `user_1` through `user_N`; count must be 1–100,000. |
 | `GET /api/admin/cluster-status` | Topology, per-shard counts and up to five IDs, backfill progress and recent routing events. |
-| `POST /api/admin/shards/prepare-add?newShardId=pg-shard-4` | Enter dual-write mode and add a target shard. |
-| `POST /api/admin/shards/prepare-remove?removeShardId=pg-shard-3` | Enter dual-write mode and remove a target shard. |
-| `POST /api/admin/shards/migrate` | Run backfill synchronously; another request can poll cluster status while it runs. |
-| `POST /api/admin/shards/cutover` | Promote the target ring when the local progress reports `COMPLETED`. |
-| `POST /api/admin/shards/cleanup` | Delete copies not owned by the current primary ring while in `NORMAL` mode. |
+
+## Migration steps
 
 Use the four steps **in order for every migration**: prepare, backfill, cutover, cleanup. Do not start a subsequent
 migration until cleanup completes. This ordering is important because the backend does not fully enforce it; see the
-limitations below. Seed requests are upserts: repeating them overwrites matching demo profiles.
+[edge cases and limitations](#edge-cases-and-limitations). Seed requests are upserts: repeating them overwrites
+matching demo profiles.
+
+### Migration APIs
+
+| Endpoint | Behavior | Migration step |
+| --- | --- | --- |
+| `POST /api/admin/shards/prepare-add?newShardId=pg-shard-4` | Enter dual-write mode and add a target shard. | Prepare |
+| `POST /api/admin/shards/prepare-remove?removeShardId=pg-shard-3` | Enter dual-write mode and remove a target shard. | Prepare |
+| `POST /api/admin/shards/migrate` | Run backfill synchronously; another request can poll cluster status while it runs. | Backfill |
+| `POST /api/admin/shards/cutover` | Promote the target ring when the local progress reports `COMPLETED`. | Cutover |
+| `POST /api/admin/shards/cleanup` | Delete copies not owned by the current primary ring while in `NORMAL` mode. | Cleanup |
+
+```mermaid
+flowchart LR
+  P[1. Prepare] --> B[2. Backfill]
+  B --> V{Progress COMPLETED?}
+  V -- No --> B
+  V -- Yes --> C[3. Cutover]
+  C --> K[4. Cleanup]
+  K --> N[Next migration]
+```
+
+### 1. Prepare
+
+Choose exactly one operation: add a configured target shard or remove a current primary shard. Preparing switches the
+cluster to `DUAL_WRITE`, creates the target ring, and keeps the primary ring active for reads.
+
+```bash
+# Add pg-shard-4
+curl -X POST 'http://localhost:8080/api/admin/shards/prepare-add?newShardId=pg-shard-4'
+
+# Or remove pg-shard-3
+curl -X POST 'http://localhost:8080/api/admin/shards/prepare-remove?removeShardId=pg-shard-3'
+```
+
+Before continuing, check `cluster-status` and verify the expected target ring, primary shards, and `DUAL_WRITE` state.
+
+### 2. Backfill
+
+Copy rows from the current primary shards to the target owner while dual writes continue for new profile changes.
+Backfill is synchronous for the calling request; use another terminal to poll status while it runs.
+
+```bash
+curl -X POST 'http://localhost:8080/api/admin/shards/migrate'
+curl 'http://localhost:8080/api/admin/cluster-status'
+```
+
+Do not cut over until the latest backfill reports `COMPLETED`. If it reports `FAILED`, inspect the failure message,
+correct the local problem, and rerun backfill. Polling or a completed HTTP response alone is not a cross-process data
+safety check; use one backend instance for this demo.
+
+### 3. Cutover
+
+Promote the target ring only after the completed backfill for the currently prepared migration. Reads and normal writes
+then use the new primary ring.
+
+```bash
+curl -X POST 'http://localhost:8080/api/admin/shards/cutover'
+curl 'http://localhost:8080/api/admin/cluster-status'
+```
+
+Verify that the cluster is back in `NORMAL` mode, the expected primary shards are active, and reads for representative
+profiles succeed before starting cleanup.
+
+### 4. Cleanup
+
+Remove physical copies that are not owned by the newly promoted primary ring. Cleanup runs only after cutover has
+returned the cluster to `NORMAL` mode.
+
+```bash
+curl -X POST 'http://localhost:8080/api/admin/shards/cleanup'
+curl 'http://localhost:8080/api/admin/cluster-status'
+```
+
+Wait for cleanup to finish and confirm the per-shard counts and samples before beginning another migration. Cleanup
+deletes demo copies; it does not reconcile divergent values.
 
 ## Decisions and changes beyond the original prompts
 
