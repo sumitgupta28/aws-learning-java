@@ -1,0 +1,27 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: consistent-hashing-backend
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+app:
+  shards:
+    pg-shard-1:
+      port: 5431
+    pg-shard-2:
+      port: 5432
+    pg-shard-3:
+      port: 5433
+    pg-shard-4:
+      port: 5434
+  cors:
+    allowed-origin: http://localhost:5173
+
+logging:
+  level:
+    com.example.sharding: debug

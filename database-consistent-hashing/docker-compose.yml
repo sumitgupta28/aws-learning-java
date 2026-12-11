@@ -1,0 +1,84 @@
+services:
+  pg-shard-1:
+    image: postgres:16
+    container_name: pg-shard-1
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: user_profiles
+    ports:
+      - "5431:5432"
+    volumes:
+      - pg-shard-1-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_profiles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  pg-shard-2:
+    image: postgres:16
+    container_name: pg-shard-2
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: user_profiles
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg-shard-2-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_profiles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  pg-shard-3:
+    image: postgres:16
+    container_name: pg-shard-3
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: user_profiles
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg-shard-3-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_profiles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  pg-shard-4:
+    image: postgres:16
+    container_name: pg-shard-4
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: user_profiles
+    ports:
+      - "5434:5432"
+    volumes:
+      - pg-shard-4-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_profiles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis-coordinator:
+    image: redis:7
+    container_name: redis-coordinator
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-coordinator-data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+
+volumes:
+  pg-shard-1-data:
+  pg-shard-2-data:
+  pg-shard-3-data:
+  pg-shard-4-data:
+  redis-coordinator-data:

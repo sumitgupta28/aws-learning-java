@@ -1,0 +1,23 @@
+server:
+  port: 8100
+
+spring:
+  application:
+    name: quickbite-backend
+  data:
+    mongodb:
+      uri: mongodb://localhost:27018/quickbite
+      auto-index-creation: true
+
+app:
+  auth:
+    code-ttl-seconds: 300
+  cors:
+    allowed-origins:
+      - http://localhost:5180
+      - http://127.0.0.1:5180
+
+logging:
+  level:
+    com.example.quickbite: debug
+    org.springframework.data.mongodb.core.MongoTemplate: debug
