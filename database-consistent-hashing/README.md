@@ -5,6 +5,13 @@ PostgreSQL databases, coordinating ring configuration through Redis, and visuali
 Read [Edge cases and limitations](#edge-cases-and-limitations) before running migrations with live writes or data
 you cannot afford to lose.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Adding or removing database shards must limit data movement while writes continue.
+- **Alternatives:** Re-shard by simple modulo hashing, or pause writes for a full rebuild.
+- **Chosen approach:** Use a Redis-coordinated consistent-hash ring and staged dual-write, backfill, verification,
+  and cutover APIs so the migration workflow can be demonstrated visibly.
+
 ## Architecture
 
 ```mermaid

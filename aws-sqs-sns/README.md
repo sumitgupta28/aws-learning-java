@@ -7,6 +7,27 @@ publishes a welcome notification to SNS and only then deletes the message; messa
 Everything runs locally against **Floci** (local AWS emulator) and PostgreSQL with Docker Compose. The same Terraform
 also deploys the stack to **AWS ECS Fargate** (ALB, RDS PostgreSQL 16, ECR, IAM) when `use_local_endpoint = false`.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Registration must remain responsive while welcome notifications are delivered reliably and failures are
+  observable.
+- **Alternatives:** Send synchronously from the registration request, run an in-process job, or publish directly to one
+  consumer.
+- **Chosen approach:** Queue a durable registration event on SQS, let a separate long-polling worker publish to SNS,
+  acknowledge only after publish succeeds, and route repeated failures to a DLQ.
+
+```mermaid
+flowchart LR
+    UI[React form] -->|REST| REG[Registration service]
+    REG --> DB[(PostgreSQL)]
+    REG -->|SendMessage| Q[SQS registration queue]
+    Q -->|long poll| W[Notification worker]
+    Q -->|3 failed receives| DLQ[SQS DLQ]
+    W -->|Publish then DeleteMessage| SNS[SNS welcome topic]
+    SNS --> EMAIL[Optional email]
+    SNS --> AUDIT[SNS audit queue]
+```
+
 ```
  browser ──► frontend (nginx :80) ──/api/*──► registration-service (:8080) ──► PostgreSQL (users)
                                                      │ SendMessage

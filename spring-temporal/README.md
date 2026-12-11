@@ -7,6 +7,14 @@ confirmation **signal** before it confirms or cancels the trip.
 
 Unlike the other demos in this repository, it uses no AWS services and does not need Floci.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** A multi-step trip booking must survive process failures and compensate earlier steps if a later booking
+  fails.
+- **Alternatives:** Imperative rollback code in one request transaction, message choreography, or a database job queue.
+- **Chosen approach:** Model the booking as a durable Temporal workflow using a Saga, retryable activities, and a
+  confirmation signal, keeping workflow state and replay semantics managed by Temporal.
+
 ## Stack
 
 | Piece | Version / value |

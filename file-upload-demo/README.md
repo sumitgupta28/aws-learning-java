@@ -2,6 +2,21 @@
 
 Demonstrates four ways to upload a file to S3, side by side:
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** No single upload path is ideal for every file size, network, retry, and backend-load requirement.
+- **Alternatives:** Standardize on one proxied upload, or always expose direct S3 access.
+- **Chosen approach:** Implement multipart, resumable chunked, presigned single-part, and presigned multipart uploads
+  side by side so their limits and trade-offs can be compared locally.
+
+```mermaid
+flowchart LR
+    UI[React upload UI] -->|server upload| API[Spring Boot API]
+    API --> S3[(Floci or AWS S3)]
+    UI -->|presigned single or multipart URL| S3
+    API -->|stage chunks / sign parts / complete upload| S3
+```
+
 | Option | How it works | Bytes go through backend? |
 |---|---|---|
 | **Multipart** | One `multipart/form-data` POST; backend streams the file into S3. | Yes |

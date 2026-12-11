@@ -2,6 +2,14 @@
 
 A complete local demo of browser-to-S3 image uploads using presigned URLs and CDN-style delivery. Floci emulates AWS S3 on port `4566`; the React consumer reads CDN URLs returned by the Spring Boot backend.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Uploading large browser files through an application server adds bandwidth, memory, and availability
+  risk.
+- **Alternatives:** Proxy every upload through Spring Boot, or make the bucket directly public.
+- **Chosen approach:** Issue short-lived presigned PUT URLs for direct browser-to-S3 uploads, keep registration in the
+  API, and serve registered objects through a local CDN proxy with origin-style caching.
+
 ```mermaid
 flowchart LR
     UI[Single React app :5173] -->|/uploader POST presigned request| B[Spring Boot :8080]

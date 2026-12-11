@@ -10,7 +10,26 @@ Placing an order must (1) save the order and (2) tell other services about it. W
 to SQS is a dual write: if the app crashes between the two, the order exists but nobody hears about it (or the message
 goes out for an order that was never saved).
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Publish a payment event atomically with an order without exposing a dual-write crash window.
+- **Alternatives:** CDC from a table stream, or publish to SQS before/after the database write and accept rollback gaps.
+- **Chosen approach:** Write the order and an explicit outbox row in one DynamoDB transaction; a sharded scheduled relay
+  sends READY rows to SQS, retries failures, and exposes SENT/DEAD lifecycle state.
+
 ## How it works
+
+```mermaid
+flowchart LR
+    UI[React UI] -->|POST order| OS[OrderService]
+    OS -->|one transaction| ORD[(DynamoDB orders)]
+    OS -->|one transaction| OUT[(DynamoDB outbox)]
+    RELAY[Scheduled OutboxRelay] -->|poll READY by shard| OUT
+    RELAY -->|PaymentEvent| SQS[SQS]
+    SQS --> PL[PaymentListener]
+    PL -->|conditional transaction| ORD
+    PL --> PROC[(processed-events table)]
+```
 
 ```
  React UI ──POST /api/orders──▶ OrderService

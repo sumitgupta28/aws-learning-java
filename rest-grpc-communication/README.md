@@ -5,6 +5,22 @@ Hybrid REST + gRPC microservices demo. The browser talks **REST** to `order-serv
 A **Payment Outcome Selector** in the UI makes `payment-service` approve, decline, time out or be unavailable,
 so you can watch gRPC deadlines, retries and error translation to RFC 7807 happen.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** A browser-facing order flow needs typed service-to-service contracts, clear deadlines, and meaningful
+  translation of downstream failures without exposing gRPC transport details to clients.
+- **Alternatives:** REST for both hops, direct database sharing, or application-managed retry and error mapping.
+- **Chosen approach:** Keep REST at the browser boundary, call payment-service over protobuf/gRPC inside the cluster,
+  apply channel-level deadlines and retries, and map gRPC outcomes to RFC 7807 responses.
+
+```mermaid
+flowchart LR
+    UI[React UI] -->|HTTP REST| ORD[Order service]
+    ORD --> ODB[(order_db)]
+    ORD -->|gRPC over HTTP/2<br/>2s deadline and retries| PAY[Payment service]
+    PAY --> PDB[(payment_db)]
+```
+
 ```
  Browser ──HTTP──▶ frontend-ui (nginx :80)            ┌──────────── PostgreSQL ────────────┐
                      │ /api/* proxy                    │  order_db            payment_db    │

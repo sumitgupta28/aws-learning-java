@@ -1,32 +1,24 @@
-# React + TypeScript + Vite
+# QuickBite frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite UI for the [MongoDB index learning demo](../README.md). It exposes registration, restaurant discovery, orders, OTP codes, and live index metadata so each index type can be tied to a user operation.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```mermaid
+flowchart LR
+    Customer --> UI[QuickBite UI :5180]
+    UI -->|Axios| API[Spring Boot :8100]
+    API --> Mongo[(MongoDB :27018)]
+    Mongo -->|index metadata| UI
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Purpose and decision
+
+The browser delegates query work to the Spring backend and displays the returned behavior and `/api/debug/indexes` metadata. Alternative: implementing a local data store would avoid MongoDB requirements but would invalidate the demo's goal of observing unique, geospatial, multikey, compound ESR, and TTL indexes. The stack is React, TypeScript, Vite, Tailwind CSS, Axios, Lucide React, and Oxlint.
+
+```bash
+npm install
+npm run dev     # http://localhost:5180
+npm run lint
+npm run build
+```
+
+The API defaults to `http://localhost:8100`; set `VITE_API_URL` to override it. See the [parent module README](../README.md) for backend, MongoDB, seeded data, and endpoint setup.

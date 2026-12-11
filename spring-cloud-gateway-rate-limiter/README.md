@@ -5,6 +5,14 @@ This module contains two independent Spring Boot applications:
 - `rate-limiter-backend/` – reactive Spring Cloud Gateway with Redis-backed distributed rate limiting
 - `order-service/` – downstream REST service called through the gateway
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Multiple gateway instances must enforce one user-level request budget without allowing a per-instance
+  counter to be multiplied.
+- **Alternatives:** In-memory counters, fixed windows with boundary bursts, or sliding-window logs.
+- **Chosen approach:** Use Spring Cloud Gateway's Redis-backed token bucket, keyed by user or client identity, to share
+  state across instances while allowing controlled bursts.
+
 ### Rate limiting algorithm
 
 The gateway uses Spring Cloud Gateway’s Redis-backed **distributed Token Bucket** implementation. Each `X-User-Id`, JWT `sub`, or fallback IP address has a shared Redis bucket. It replenishes at 10 tokens/second, has a 20-token burst capacity, and consumes one token per request. This differs from fixed-window and sliding-window counters because traffic can burst up to the bucket capacity while replenishing continuously.

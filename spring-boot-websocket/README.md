@@ -2,6 +2,13 @@
 
 A React and Spring Boot demo for live order and delivery tracking using STOMP over SockJS.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Clients need delivery progress as it changes; repeated polling adds latency and unnecessary traffic.
+- **Alternatives:** Short-interval HTTP polling or server-sent events for one-way updates.
+- **Chosen approach:** Use REST for order commands and STOMP over WebSocket/SockJS for broker-managed broadcasts to
+  both global and order-specific topics.
+
 ## Architecture
 
 ```mermaid

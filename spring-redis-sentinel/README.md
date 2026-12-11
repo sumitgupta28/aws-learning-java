@@ -12,6 +12,23 @@ The Docker Compose stack contains:
 
 Redis Sentinel monitors the Redis master and promotes a replica automatically if the master becomes unavailable. Spring Data Redis uses Sentinel discovery, so the application does not write the current master address into application code.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** A cache must remain discoverable after the Redis primary fails, without hard-coding its current address.
+- **Alternatives:** One standalone Redis node, application-level primary detection, or static replica configuration.
+- **Chosen approach:** Run a Redis primary, two replicas, and three Sentinels; let Spring Data Redis discover the
+  current primary through Sentinel and use PostgreSQL as the durable source for cached users.
+
+```mermaid
+flowchart LR
+    API[Spring Boot REST service] <--> PG[(PostgreSQL)]
+    API -->|Sentinel discovery| S[Redis Sentinels]
+    S --> M[(Redis primary)]
+    M --> R1[(Replica 1)]
+    M --> R2[(Replica 2)]
+    API --> M
+```
+
 ## Ports
 
 | Component | Container port | Host port |

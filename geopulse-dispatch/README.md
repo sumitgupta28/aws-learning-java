@@ -2,6 +2,14 @@
 
 GeoPulse Dispatch is a full-stack database index laboratory for PostgreSQL 16 with PostGIS and pgvector. It seeds 12,000 venues, 150,000 dispatch orders, and 300,000 telemetry events, then provides index toggles and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` telemetry in a React visualizer.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Spatial, temporal, and vector queries need different indexes, and their cost is hard to reason about
+  without realistic data and execution plans.
+- **Alternatives:** Demonstrate each query in isolation or rely only on synthetic `EXPLAIN` descriptions.
+- **Chosen approach:** Seed one large, shared PostgreSQL dataset; toggle representative GiST, BRIN, B-tree, GIN,
+  partial, and HNSW indexes; and inspect real `EXPLAIN ANALYZE` JSON in the UI.
+
 ```mermaid
 flowchart LR
     UI[React Visualizer :5175] -->|Index DDL / Explain presets| API[Spring Boot :8098]

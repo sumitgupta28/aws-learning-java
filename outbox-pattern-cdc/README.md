@@ -9,7 +9,25 @@ Placing an order must (1) save the order and (2) tell other services about it. W
 to SQS is a dual write: if the app crashes between the two, the order exists but nobody hears about it (or the message
 goes out for an order that was never saved). DynamoDB and SQS cannot share a transaction.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Publish a payment event after an order write commits without a vulnerable two-service write sequence.
+- **Alternatives:** A polling outbox table with custom relay code, or synchronous DynamoDB/SQS calls in one request.
+- **Chosen approach:** Treat the DynamoDB Stream as the outbox and use an EventBridge Pipe to filter, reshape, and
+  forward committed inserts to SQS; the consumer deduplicates at-least-once delivery by stream `eventID`.
+
 ## How it works
+
+```mermaid
+flowchart LR
+    UI[React UI] -->|POST order| OS[OrderService]
+    OS -->|PutItem| ORD[(DynamoDB orders)]
+    ORD -->|INSERT stream record| PIPE[EventBridge Pipe]
+    PIPE -->|PaymentEvent| SQS[SQS]
+    SQS --> PL[PaymentListener]
+    PL -->|idempotent transaction| ORD
+    PL --> PROC[(processed-events table)]
+```
 
 With change data capture there is **no outbox table and no relay code**. The table's own change log is the outbox:
 

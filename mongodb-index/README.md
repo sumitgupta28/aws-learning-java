@@ -4,6 +4,14 @@ Food delivery demo showing five MongoDB index types with Spring Data MongoDB.
 Backend `quickbite-backend` (Spring Boot 3.5, Java 21, port 8100), UI `quickbite-frontend` (React + Tailwind, port 5180),
 MongoDB on host port 27018.
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Common food-delivery queries need correctness and speed across equality, sorting, geospatial, and expiry
+  access patterns.
+- **Alternatives:** Scan complete collections, keep separate materialized query collections, or index every field.
+- **Chosen approach:** Assign one purpose-built MongoDB index per access pattern—unique, 2dsphere, multikey/sort,
+  compound ESR, and TTL—and expose live index metadata for inspection.
+
 ```bash
 cd quickbite-backend && docker compose up -d && ./gradlew bootRun    # Gradle wrapper needs JDK 21
 cd quickbite-frontend && npm install && npm run dev                   # http://localhost:5180

@@ -12,6 +12,14 @@ builds its SQL dynamically (see `ProductSearchRepository`), omitting unused filt
 `idx_products_category_price` (B-tree) and the GIN indexes on `tags`, `attributes` and `search_vector`.
 Swagger UI: http://localhost:8099/swagger-ui.html
 
+## Decision: problem / alternatives / chosen approach
+
+- **Problem:** Product search must combine relevance, filters, sorting, and faceted JSON/tag attributes without
+  forcing the demo to provision a separate search cluster.
+- **Alternatives:** Exact `LIKE` queries, an external search engine, or maintaining manually assembled search records.
+- **Chosen approach:** Generate weighted PostgreSQL full-text vectors and pair B-tree/GIN indexes with a repository
+  that emits only the filters supplied by the caller.
+
 ```mermaid
 flowchart LR
   UI[React UI] --> C[ProductController] --> S[ProductSearchService] --> R[ProductSearchRepository] --> PG[(PostgreSQL)]

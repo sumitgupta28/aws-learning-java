@@ -1,21 +1,22 @@
-# Order Tracking Feature
+# Order tracking feature
 
-This package contains the order creation, status update, scheduled delivery simulation, REST controller, DTO, and domain model for live tracking.
+This package owns order commands, delivery simulation, immutable DTOs, and live broadcasts for the [Spring Boot WebSocket parent module](../../../../../../../README.md). It keeps the tracking demo focused on one aggregate while the root module supplies transport and application wiring.
 
 ```mermaid
 flowchart LR
-    UI[React Tracking UI] -->|POST / PUT / GET| REST[OrderController]
+    UI[React UI] -->|POST PUT GET| REST[OrderController]
     REST --> Service[OrderTrackingService]
-    Service --> Store[(In-memory order store)]
-    Service -->|STOMP broadcasts| Broker[/Simple Broker /topic/]
-    Broker -->|/topic/orders| UI
-    Broker -->|/topic/orders/{id}| UI
-    Scheduler[Scheduled simulator] -->|Every 3 seconds| Service
+    Service --> Store[(In-memory store)]
+    Scheduler[3-second simulator] --> Service
+    Service -->|STOMP| Broker[/topic/orders/]
+    Broker --> UI
 ```
 
-## Package structure
+## Decision
+
+REST handles commands and initial reads, while the embedded STOMP broker broadcasts global and per-order changes. This separates command semantics from push delivery; returning every update only through long polling would be simpler but would obscure the WebSocket purpose. Alternative: a durable datastore would be appropriate for production, but is deliberately outside this narrow transport demo.
 
 - `controller` – REST endpoints only
-- `service` – order business logic and WebSocket broadcasts
+- `service` – order logic, simulation, and broadcasts
 - `domain` – delivery order and status model
-- `dto` – immutable API request/response records
+- `dto` – immutable API records

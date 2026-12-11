@@ -4,6 +4,12 @@ Spring Cloud Gateway with Redis-backed distributed rate limiting. This backend r
 
 A reactive Spring Boot 3 API gateway using Spring Cloud Gateway and Redis for distributed `X-User-Id` rate limiting.
 
+This service is the gateway half of the [rate-limiter parent module](../README.md). It solves the problem of enforcing one shared request budget across gateway instances before forwarding traffic to the deliberately simple order service.
+
+## Purpose and decision
+
+A Redis-backed token bucket is used instead of an in-memory counter, which would create one independent limit per replica, or a strict fixed window, which can permit boundary bursts. Spring Cloud Gateway's built-in Lua implementation provides an atomic consume/replenish decision and lets this service remain responsible only for edge routing and rate limiting. See the parent README for Redis startup and the downstream application's role.
+
 ```mermaid
 flowchart LR
     C[Client] -->|X-User-Id or JWT sub| G[Gateway replicas]
