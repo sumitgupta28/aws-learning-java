@@ -53,9 +53,14 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
   }
 
   const activeMigration = cluster?.topology.mode === 'DUAL_WRITE'
-  const step = completedStep + 1
   const progress = cluster?.migration
   const primaryShards = cluster?.topology.primaryShards ?? []
+  const inferredScaleAction = inferScaleAction(cluster)
+  const effectiveScaleAction = scaleAction ?? inferredScaleAction
+  const effectiveCompletedStep = completedStep >= 0
+    ? completedStep
+    : inferCompletedStep(cluster, effectiveScaleAction)
+  const effectiveStep = effectiveCompletedStep + 1
   const addableShards = (cluster?.shards ?? [])
     .filter(shard => shard.status === 'STANDBY')
     .map(shard => shard.shardId)
@@ -66,27 +71,27 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
   const canRemove = !activeMigration && removeShard !== '' && primaryShards.length > 1
 
   const handleStep = () => {
-    if (!scaleAction) return
-    if (step === 0) {
+    if (!effectiveScaleAction) return
+    if (effectiveStep === 0) {
       void run('prepare', async () => {
-        await prepareMigration(scaleAction)
+        await prepareMigration(effectiveScaleAction)
         setCompletedStep(0)
-        return `Dual-write enabled for ${scaleAction.kind === 'add' ? 'adding' : 'removing'} ${scaleAction.shardId}.`
+        return `Dual-write enabled for ${effectiveScaleAction.kind === 'add' ? 'adding' : 'removing'} ${effectiveScaleAction.shardId}.`
       })
-    } else if (step === 1) {
+    } else if (effectiveStep === 1) {
       void run('migrate', async () => {
         const result = await runMigration()
         if (result.status !== 'COMPLETED') throw new Error(result.error ?? 'Backfill did not complete')
         setCompletedStep(1)
         return `Backfill complete: scanned ${result.rowsScanned.toLocaleString()}, moved ${result.rowsMoved.toLocaleString()} rows.`
       })
-    } else if (step === 2) {
+    } else if (effectiveStep === 2) {
       void run('cutover', async () => {
         await cutover()
         setCompletedStep(2)
         return 'Target ring promoted atomically. Reads now use the new primary ring.'
       })
-    } else if (step === 3) {
+    } else if (effectiveStep === 3) {
       void run('cleanup', async () => {
         const deleted = await cleanup()
         setCompletedStep(3)
@@ -99,10 +104,10 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
     void run('seed', async () => `Seeded ${await seedUsers(1000)} profiles. The topology cards are refreshing.`)
 
   const stepEnabled =
-    (step === 0 && !activeMigration) ||
-    (step === 1 && activeMigration && progress?.status !== 'RUNNING') ||
-    (step === 2 && activeMigration && progress?.status === 'COMPLETED') ||
-    (step === 3 && !activeMigration && completedStep === 2)
+    (effectiveStep === 0 && !activeMigration) ||
+    (effectiveStep === 1 && activeMigration && progress?.status !== 'RUNNING') ||
+    (effectiveStep === 2 && activeMigration && progress?.status === 'COMPLETED') ||
+    (effectiveStep === 3 && !activeMigration)
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -166,8 +171,8 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
 
       <div className="mt-5 grid gap-2 sm:grid-cols-4">
         {STEPS.map((item, index) => {
-          const done = index <= completedStep
-          const current = index === step && scaleAction !== null
+          const done = index <= effectiveCompletedStep
+          const current = index === effectiveStep && effectiveScaleAction !== null
           return (
             <div
               key={item.id}
@@ -189,9 +194,9 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 text-xs text-slate-500">
-          {scaleAction ? (
+          {effectiveScaleAction ? (
             <>
-              Selected: <strong className="text-slate-700">{scaleAction.kind === 'add' ? 'Scale out' : 'Scale in'} · {scaleAction.shardId}</strong>
+              Selected: <strong className="text-slate-700">{effectiveScaleAction.kind === 'add' ? 'Scale out' : 'Scale in'} · {effectiveScaleAction.shardId}</strong>
               {activeMigration && progress && (
                 <span className="ml-2">
                   Backfill {progress.status.toLowerCase()} · {progress.rowsScanned.toLocaleString()} scanned /{' '}
@@ -204,8 +209,8 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
             'Choose a scale action to begin the four-step workflow.'
           )}
         </div>
-        <div className="flex gap-2">
-          {scaleAction && (
+          <div className="flex gap-2">
+            {scaleAction && (
             <button
               type="button"
               onClick={() => {
@@ -216,19 +221,19 @@ export default function MigrationPanel({ cluster, onRefresh, onError, onNotice }
             >
               <RotateCcw size={13} /> Reset selection
             </button>
-          )}
-          {scaleAction && step < STEPS.length && (
+            )}
+          {effectiveScaleAction && effectiveStep < STEPS.length && (
             <button
               type="button"
               disabled={!stepEnabled || busy !== null}
               onClick={handleStep}
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {busy === stepName(step) ? <LoaderCircle className="animate-spin" size={14} /> : <Play size={13} />}
-              {stepButtonLabel(step)}
+              {busy === stepName(effectiveStep) ? <LoaderCircle className="animate-spin" size={14} /> : <Play size={13} />}
+              {stepButtonLabel(effectiveStep)}
             </button>
           )}
-          {completedStep === 3 && (
+          {effectiveCompletedStep === 3 && (
             <button
               type="button"
               onClick={() => {
@@ -274,4 +279,47 @@ function stepName(step: number): PipelineStep | null {
 
 function stepButtonLabel(step: number): string {
   return ['Enable Dual-Write', 'Run Backfill Migration', 'Atomic Ring Cutover', 'Cleanup Orphaned Data'][step] ?? 'Continue'
+}
+
+function inferScaleAction(cluster: ClusterStatus | null): ScaleAction | null {
+  if (!cluster) {
+    return null
+  }
+  const primary = new Set(cluster.topology.primaryShards)
+  const target = new Set(cluster.topology.targetShards)
+  const addedShards = cluster.topology.targetShards.filter((shardId) => !primary.has(shardId))
+  const removedShards = cluster.topology.primaryShards.filter((shardId) => !target.has(shardId))
+  if (addedShards.length === 1 && removedShards.length === 0) {
+    return { kind: 'add', shardId: addedShards[0] }
+  }
+  if (removedShards.length === 1 && addedShards.length === 0) {
+    return { kind: 'remove', shardId: removedShards[0] }
+  }
+  const preparedEvent = cluster.routingEvents.find((event) =>
+    event.action === 'DUAL-WRITE'
+    && Boolean(event.shardId)
+    && (event.detail.includes('Scale-out prepared') || event.detail.includes('Scale-in prepared')))
+  if (preparedEvent?.shardId) {
+    return {
+      kind: preparedEvent.detail.includes('Scale-in prepared') ? 'remove' : 'add',
+      shardId: preparedEvent.shardId,
+    }
+  }
+  return null
+}
+
+function inferCompletedStep(cluster: ClusterStatus | null, action: ScaleAction | null): number {
+  if (!cluster || !action) {
+    return -1
+  }
+  if (cluster.topology.mode === 'DUAL_WRITE') {
+    return cluster.migration.status === 'COMPLETED' ? 1 : 0
+  }
+  if (action.kind === 'add' && cluster.topology.primaryShards.includes(action.shardId)) {
+    return 2
+  }
+  if (action.kind === 'remove' && !cluster.topology.primaryShards.includes(action.shardId)) {
+    return 2
+  }
+  return -1
 }

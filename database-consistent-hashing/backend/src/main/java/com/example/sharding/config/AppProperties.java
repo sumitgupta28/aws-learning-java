@@ -1,15 +1,17 @@
 package com.example.sharding.config;
 
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Application configuration.
  *
- * @param shards shard connection settings
- * @param cors   CORS configuration
+ * @param shards            shard connection settings
+ * @param cors              CORS configuration
+ * @param apiRequestLogging API request logging configuration
  */
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Shards shards, Cors cors) {
+public record AppProperties(Shards shards, Cors cors, ApiRequestLogging apiRequestLogging) {
 
     /**
      * Four local PostgreSQL shard ports.
@@ -36,5 +38,13 @@ public record AppProperties(Shards shards, Cors cors) {
      * @param allowedOrigin the allowed browser origin
      */
     public record Cors(String allowedOrigin) {
+    }
+
+    /**
+     * API request logging settings.
+     *
+     * @param excludedPaths request paths that should not be logged
+     */
+    public record ApiRequestLogging(List<String> excludedPaths) {
     }
 }

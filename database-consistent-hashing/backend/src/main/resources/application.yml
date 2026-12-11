@@ -21,7 +21,12 @@ app:
       port: 5434
   cors:
     allowed-origin: http://localhost:5173
+  api-request-logging:
+    excluded-paths:
+      - /api/admin/cluster-status
 
 logging:
   level:
     com.example.sharding: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] request=%X{requestId:--} %logger{36} - %msg%n"

@@ -44,4 +44,30 @@ flowchart LR
 The user API provides `POST /api/users`, `GET /api/users/{userId}`, and `POST /api/users/seed?count=1000`.
 Migration progress is intentionally process-local, and the backend is designed as a single-instance learning demo.
 
+## API debugging logs
+
+Every `/api/` request is logged at `INFO` with its method, path, query string, response status, and duration. Each response
+includes an `X-Request-Id` header, and the same request ID is attached to all log lines emitted while handling that call.
+The backend never logs profile request or response bodies, so email addresses, usernames, and passwords are not copied
+into logs.
+
+At `DEBUG`, logs also show the selected shard, hash, topology version, mode, target shard during dual-write, and cluster
+counts. Migration transitions log scale-out, scale-in, backfill, cutover, and cleanup activity.
+
+```bash
+./gradlew bootRun
+curl -i http://localhost:8080/api/admin/cluster-status
+```
+
+Typical request output:
+
+```text
+INFO  ... request=9f... ApiRequestLoggingFilter - API request started: method=GET path=/api/admin/cluster-status query=null
+DEBUG ... request=9f... AdminClusterService - Cluster status: version=1 mode=NORMAL primary=[...] target=[...] counts=[...]
+INFO  ... request=9f... ApiRequestLoggingFilter - API request completed: method=GET path=/api/admin/cluster-status status=200 durationMs=12
+```
+
+Change `logging.level.com.example.sharding` in `application.yml` to `info` to suppress detailed routing and topology
+messages while retaining one start/completion log pair for every API call.
+
 API reference: http://localhost:8080/swagger-ui.html.

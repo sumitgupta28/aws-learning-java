@@ -9,6 +9,7 @@ import com.example.sharding.user.dto.UserProfileResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,6 +17,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 /** Routes profile reads and writes to the PostgreSQL shard selected by the current consistent hash ring. */
+@Slf4j
 @Repository
 public class UserProfileRepository {
 
@@ -63,6 +65,8 @@ public class UserProfileRepository {
             final String userId, final long startedAt, final RingState state) {
         final long hashValue = state.primaryRing().getHash(userId);
         final String shardId = state.primaryRing().getShard(userId);
+        log.debug("Routing profile read: userId={} shard={} hash={} topologyVersion={} mode={}",
+                userId, shardId, hashValue, state.config().version(), state.config().mode());
         try {
             final UserProfile profile = jdbcTemplate(shardId).queryForObject(
                     "SELECT user_id, username, email FROM users WHERE user_id = ?",
@@ -91,6 +95,8 @@ public class UserProfileRepository {
     private UserProfileResponse save(final UserProfile profile, final long startedAt, final RingState state) {
         final long hashValue = state.primaryRing().getHash(profile.userId());
         final String primaryShard = state.primaryRing().getShard(profile.userId());
+        log.debug("Routing profile write: userId={} primaryShard={} hash={} topologyVersion={} mode={}",
+                profile.userId(), primaryShard, hashValue, state.config().version(), state.config().mode());
 
         jdbcTemplate(primaryShard).update(
                 UPSERT_SQL, profile.userId(), profile.username(), profile.email());
@@ -99,6 +105,8 @@ public class UserProfileRepository {
         if (state.config().mode() == ShardMode.DUAL_WRITE) {
             final String targetShard = state.targetRing().getShard(profile.userId());
             if (!targetShard.equals(primaryShard)) {
+                log.debug("Dual-writing profile: userId={} targetShard={} topologyVersion={}",
+                            profile.userId(), targetShard, state.config().version());
                 jdbcTemplate(targetShard).update(
                         UPSERT_SQL, profile.userId(), profile.username(), profile.email());
                 auditLog.record("DUAL-WRITE", profile.userId(), targetShard, Long.toString(hashValue),

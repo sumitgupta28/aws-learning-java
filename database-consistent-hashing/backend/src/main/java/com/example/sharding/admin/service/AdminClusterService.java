@@ -11,10 +11,12 @@ import com.example.sharding.topology.ShardTopologyManager;
 import com.example.sharding.user.repository.UserProfileRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /** Aggregates current shard database and routing state for operator inspection. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminClusterService {
@@ -48,6 +50,8 @@ public class AdminClusterService {
                 state.config().mode(),
                 state.config().primaryShards(),
                 state.config().targetShards());
+        log.debug("Cluster status: version={} mode={} primary={} target={} counts={}",
+                topology.version(), topology.mode(), topology.primaryShards(), topology.targetShards(), counts);
         return new ClusterStatusResponse(topology, statuses, migrationService.progress(), auditLog.recent());
     }
 

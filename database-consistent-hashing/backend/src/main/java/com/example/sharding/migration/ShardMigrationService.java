@@ -69,6 +69,8 @@ public class ShardMigrationService {
         targetShards.add(newShardId);
         progress.set(MigrationProgress.idle());
         final RingState updated = topologyManager.updateTarget(targetShards, ShardMode.DUAL_WRITE);
+        log.info("Scale-out prepared: addedShard={} topologyVersion={} primary={} target={}",
+                newShardId, updated.config().version(), updated.config().primaryShards(), updated.config().targetShards());
         auditLog.record("DUAL-WRITE", null, newShardId, null, "Scale-out prepared; target ring enabled");
         return updated;
     }
@@ -92,6 +94,8 @@ public class ShardMigrationService {
                 .toList();
         progress.set(MigrationProgress.idle());
         final RingState updated = topologyManager.updateTarget(targetShards, ShardMode.DUAL_WRITE);
+        log.info("Scale-in prepared: removedShard={} topologyVersion={} primary={} target={}",
+                removeShardId, updated.config().version(), updated.config().primaryShards(), updated.config().targetShards());
         auditLog.record("DUAL-WRITE", null, removeShardId, null, "Scale-in prepared; target ring excludes shard");
         return updated;
     }
@@ -180,6 +184,9 @@ public class ShardMigrationService {
             throw new IllegalStateException("Backfill must complete successfully before cutover");
         }
         final RingState updated = topologyManager.cutover();
+        log.info("Migration cutover completed: topologyVersion={} mode={} primary={} target={}",
+                updated.config().version(), updated.config().mode(),
+                updated.config().primaryShards(), updated.config().targetShards());
         auditLog.record("CUTOVER", null, null, null,
                 "Primary ring switched to topology version " + updated.config().version());
         return updated;
