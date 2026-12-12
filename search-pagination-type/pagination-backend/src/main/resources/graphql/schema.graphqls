@@ -1,0 +1,51 @@
+scalar BigDecimal
+scalar DateTime
+scalar Long
+
+type Query {
+  transactions(filter: TransactionFilter, sort: TransactionSort, first: Int, after: String, last: Int, before: String): TransactionConnection!
+  searchTransactions(filter: TransactionFilter, sort: TransactionSort, pagination: PaginationInput): [OrderTransaction!]!
+}
+type Mutation { simulateTransactionInsert(input: SimulateTransactionInput!): SimulateTransactionPayload! }
+input TransactionFilter {
+  keyword: String
+  categories: [TransactionCategory!]
+  statuses: [TransactionStatus!]
+  minAmount: BigDecimal
+  maxAmount: BigDecimal
+  createdAfter: DateTime
+  createdBefore: DateTime
+}
+input TransactionSort { field: TransactionSortField direction: SortDirection }
+input PaginationInput { strategy: PaginationStrategy! limit: Int first: Int offset: Int after: String sinceId: ID before: String }
+input SimulateTransactionInput { customerEmail: String category: TransactionCategory! status: TransactionStatus! amount: BigDecimal! }
+enum TransactionCategory { ELECTRONICS BOOKS CLOUD GROCERY }
+enum TransactionStatus { FAILED PENDING COMPLETED }
+enum TransactionSortField { ID CREATED_AT AMOUNT CUSTOMER_EMAIL }
+enum SortDirection { ASC DESC }
+enum PaginationStrategy { CURSOR KEYSET OFFSET }
+type OrderTransaction {
+  id: ID!
+  publicId: ID!
+  customerEmail: String!
+  category: TransactionCategory!
+  status: TransactionStatus!
+  amount: BigDecimal!
+  description: String!
+  createdAt: DateTime!
+}
+type TransactionConnection { edges: [TransactionEdge!]! pageInfo: PageInfo! totalCount: Long diagnostics: QueryDiagnostics! }
+type TransactionEdge { cursor: String! node: OrderTransaction! }
+type PageInfo { hasNextPage: Boolean! hasPreviousPage: Boolean! startCursor: String endCursor: String }
+type QueryDiagnostics {
+  executionTimeMs: Long!
+  resolverTimeMs: Long!
+  databaseTimeMs: Long!
+  queryStrategy: String!
+  requestedFieldCount: Int!
+  selectedColumns: [String!]!
+  generatedSqlHint: String!
+  explainAnalyze: [String!]!
+  countQueryExecuted: Boolean!
+}
+type SimulateTransactionPayload { transaction: OrderTransaction! }

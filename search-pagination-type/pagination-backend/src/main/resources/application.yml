@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: pagination-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/pagination_lab}
+    username: ${SPRING_DATASOURCE_USERNAME:pagination}
+    password: ${SPRING_DATASOURCE_PASSWORD:pagination}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        generate_statistics: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8099}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+
+pagination:
+  cursor-secret: ${PAGINATION_CURSOR_SECRET:local-pagination-lab-secret-change-in-production}
+  explain-analyze: ${PAGINATION_EXPLAIN_ANALYZE:true}

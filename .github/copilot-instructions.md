@@ -39,6 +39,13 @@
 # Documentation
 - Use Javadoc for all public classes and methods.
 - Use meaningful class and method names that clearly convey their purpose.
+- Generate project and feature `README.md` files in the repository reference-documentation style: start with a concise
+  title and architecture summary, then include a `Decision: problem / alternatives / chosen approach` section, Mermaid
+  architecture or flow diagrams where the design has multiple components, and Markdown tables for layout, ports, and
+  configuration. Document prerequisites, exact local startup commands, end-to-end verification commands with expected
+  outcomes, tests, development without containers, deployment when applicable, and design notes/known gaps. Keep every
+  command runnable from the documented working directory and explain external-service, data-reset, and port-collision
+  behavior explicitly.
 - Use `@ApiOperation` and `@ApiResponse` annotations for Swagger documentation on all REST endpoints.
 - Use `@Schema` annotations for DTOs to provide clear API documentation.
 - Use `README.md` files in each feature package to explain the purpose and structure of that package.
