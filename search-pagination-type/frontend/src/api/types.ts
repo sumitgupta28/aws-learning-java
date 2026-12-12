@@ -4,7 +4,7 @@ export type Transaction = {
   customerEmail: string
   category: string
   status: string
-  amount: number
+  amount: number | string
   description: string
   createdAt: string
 }

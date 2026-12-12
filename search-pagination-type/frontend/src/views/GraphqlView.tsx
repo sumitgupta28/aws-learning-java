@@ -102,6 +102,12 @@ export function GraphqlView({ filters, revision }: ViewProps) {
 
   const connection = response?.data?.transactions
   const rows = useMemo(() => connection?.edges.map((edge) => edge.node) ?? [], [connection])
+  const responseColumns = useMemo(() => {
+    const supported = new Set(Object.keys(fieldLabels))
+    const selectedInResponse = rows.flatMap((row) => Object.keys(row))
+        .filter((column) => supported.has(column)) as Field[]
+    return Array.from(new Set(selectedInResponse.length ? selectedInResponse : fields))
+  }, [rows, fields])
 
   const rebuild = () => {
     setQuery(makeQuery(strategy, fields, includeCount))
@@ -211,7 +217,7 @@ export function GraphqlView({ filters, revision }: ViewProps) {
     </div>
 
     {error && <div className="whitespace-pre-wrap rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div>}
-    {strategy === 'CURSOR' && <TransactionsTable rows={rows} loading={loading} />}
+    {strategy === 'CURSOR' && <TransactionsTable rows={rows} loading={loading} columns={responseColumns} />}
     {strategy !== 'CURSOR' && response?.data && <pre className="max-h-96 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-300">{JSON.stringify(response.data, null, 2)}</pre>}
 
     {connection?.diagnostics && <DiagnosticsPanel
