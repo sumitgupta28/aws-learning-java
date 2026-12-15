@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: data-filter-bloom-cuckoo
+
+server:
+  port: 8100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+app:
+  cors:
+    allowed-origin: http://localhost:5173
+  fintech:
+    expected-insertions: 1000
+    false-positive-probability: 0.01
+    redis-address: ${FINTECH_REDIS_ADDRESS:redis://localhost:6388}
+    redis-key-prefix: ${FINTECH_REDIS_KEY_PREFIX:filter-demo:fintech}
+    seeded-items:
+      - "merchant:merchant-fraud-001"
+      - "merchant:merchant-sanctions-7"
+      - "card:card-hash-stolen-001"
+      - "card:card-hash-chargeback-7"
+  ticketing:
+    seat-count: 20
+    hold-duration-seconds: 30
+    redis-key-prefix: ${TICKETING_REDIS_KEY_PREFIX:filter-demo:ticketing}
