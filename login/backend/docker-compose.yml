@@ -1,0 +1,76 @@
+services:
+  postgres-primary:
+    image: postgres:16-alpine
+    container_name: login-postgres-primary
+    environment:
+      POSTGRES_DB: login_db
+      POSTGRES_USER: login_user
+      POSTGRES_PASSWORD: login_password
+      REPLICATION_PASSWORD: replication_password
+    command: >-
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=10
+      -c max_replication_slots=10
+      -c listen_addresses=*
+      -c hba_file=/etc/postgresql/pg_hba.conf
+    ports:
+      - "5432:5432"
+    volumes:
+      - login-postgres-primary-data:/var/lib/postgresql/data
+      - ./docker/postgres-primary/init-replication.sql:/docker-entrypoint-initdb.d/init-replication.sql:ro
+      - ./docker/postgres-primary/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U login_user -d login_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-replica:
+    image: postgres:16-alpine
+    container_name: login-postgres-replica
+    environment:
+      PGPASSWORD: replication_password
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        chown -R postgres:postgres /var/lib/postgresql/data
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+          rm -rf /var/lib/postgresql/data/*
+          gosu postgres pg_basebackup -h postgres-primary -U replicator \
+            -D /var/lib/postgresql/data -Fp -Xs -P -R
+        fi
+        chmod 700 /var/lib/postgresql/data
+        exec gosu postgres postgres -D /var/lib/postgresql/data \
+          -c hot_standby=on -c listen_addresses=*
+    ports:
+      - "5433:5432"
+    volumes:
+      - login-postgres-replica-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U login_user -d login_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: login-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - login-redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  login-postgres-primary-data:
+  login-postgres-replica-data:
+  login-redis-data:

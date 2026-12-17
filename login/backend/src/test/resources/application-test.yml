@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:login;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+app:
+  database-routing:
+    enabled: false
+  cache:
+    mode: noop
+  auth:
+    jwt-private-key:
+    jwt-public-key:
+    jwt-key-id: login-service-test-key-1
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    refresh-cookie-name: refresh_token
+    issuer: login-service-test
