@@ -39,8 +39,9 @@ class FintechSeedConfigurationTest {
     void applicationYamlSeedsAllDefaultItems() {
         assertThat(service.status().seededItems()).containsExactlyInAnyOrder(
                 "merchant:merchant-fraud-001", "merchant:merchant-sanctions-7",
-                "card:card-hash-stolen-001", "card:card-hash-chargeback-7");
-        assertThat(service.screen("merchant-sanctions-7", "safe").reason()).isEqualTo("BANNED_MERCHANT");
-        assertThat(service.screen("safe", "card-hash-stolen-001").reason()).isEqualTo("BANNED_CARD");
+                "card:4242424242424242", "card:5555555555554444");
+        assertThat(service.screen("merchant-sanctions-7", "4111111111111111").reason())
+                .isEqualTo("BANNED_MERCHANT");
+        assertThat(service.screen("safe", "4242424242424242").reason()).isEqualTo("BANNED_CARD");
     }
 }

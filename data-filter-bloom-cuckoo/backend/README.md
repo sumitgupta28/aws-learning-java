@@ -56,7 +56,7 @@ volume. Redis 8.2 or another Redis deployment supporting the `CF.*` commands is 
 ```bash
 curl -s http://localhost:8100/api/fintech/screen \
   -H 'Content-Type: application/json' \
-  -d '{"merchantId":"merchant-fraud-001","cardHash":"safe-card"}'
+  -d '{"merchantId":"merchant-fraud-001","cardNumber":"4111111111111111"}'
 # expected authorized: false and reason: BANNED_MERCHANT
 
 curl -s -X POST http://localhost:8100/api/tickets/hold/A7

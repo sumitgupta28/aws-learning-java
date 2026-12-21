@@ -5,6 +5,7 @@ import com.example.filterdemo.exception.InvalidRequestException;
 import com.example.filterdemo.fintech.config.FintechSeedProperties;
 import com.example.filterdemo.fintech.dto.BlockResponse;
 import com.example.filterdemo.fintech.dto.FilterStatus;
+import com.example.filterdemo.fintech.dto.RemovalResponse;
 import com.example.filterdemo.fintech.dto.ScreenResponse;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ import java.util.TreeMap;
 public class FintechScreeningService {
 
     private static final String METADATA_KEY = "__filter_demo_metadata__";
+    private static final String REMOVED_SOURCE = "removed";
     private final RBloomFilter<String> bloomFilter;
     private final RMap<String, String> blockedItems;
     private final RLock initializationLock;
@@ -74,8 +76,12 @@ public class FintechScreeningService {
             if (!newFilter && !blockedItems.containsKey(METADATA_KEY)) {
                 throw new IllegalStateException("Redis authoritative block list is missing");
             }
-            blockedItems.keySet().stream().filter(item -> !METADATA_KEY.equals(item)).forEach(bloomFilter::add);
-            seededItems.forEach(item -> insertItem(item, "seed"));
+            blockedItems.readAllMap().entrySet().stream()
+                    .filter(entry -> !METADATA_KEY.equals(entry.getKey()))
+                    .filter(entry -> !REMOVED_SOURCE.equals(entry.getValue()))
+                    .map(Map.Entry::getKey)
+                    .forEach(bloomFilter::add);
+            seededItems.forEach(this::insertSeedItem);
             blockedItems.putIfAbsent(METADATA_KEY, "initialized");
             log.info("Seeded {} fintech items into the Bloom filter", seededItems.size());
         } finally {
@@ -84,15 +90,15 @@ public class FintechScreeningService {
     }
 
     /**
-     * Screens a merchant and card hash.
+     * Screens a merchant and card number.
      *
      * @param merchantId merchant identifier
-     * @param cardHash hashed card value
+     * @param cardNumber card number
      * @return authorization decision with a reason
      */
-    public ScreenResponse screen(final String merchantId, final String cardHash) {
+    public ScreenResponse screen(final String merchantId, final String cardNumber) {
         final String merchant = normalize(merchantId);
-        final String card = normalize(cardHash);
+        final String card = normalizeCardNumber(cardNumber);
         if (containsBlockedItem("merchant:" + merchant)) {
             return new ScreenResponse(false, "BANNED_MERCHANT");
         }
@@ -103,32 +109,69 @@ public class FintechScreeningService {
     }
 
     /**
-     * Adds a merchant ban, card-hash ban, or both.
+     * Adds a merchant ban, card-number ban, or both.
      *
      * @param merchantId optional merchant identifier
-     * @param cardHash optional card hash
+     * @param cardNumber optional card number
      * @return normalized values and insertion result
      */
-    public BlockResponse block(final String merchantId, final String cardHash) {
+    public BlockResponse block(final String merchantId, final String cardNumber) {
         final String merchant = normalizeOptional(merchantId);
-        final String card = normalizeOptional(cardHash);
+        final String card = normalizeOptionalCardNumber(cardNumber);
         if (merchant == null && card == null) {
-            throw new InvalidRequestException("At least one of merchantId or cardHash is required");
+            throw new InvalidRequestException("At least one of merchantId or cardNumber is required");
         }
-        requireBlockList();
+        initializationLock.lock();
+        try {
+            requireBlockList();
+            boolean added = false;
+            if (merchant != null) {
+                added = insertApiItem("merchant:" + merchant);
+            }
+            if (card != null) {
+                added |= insertApiItem("card:" + card);
+            }
+            log.info("Added fintech block-list items; merchantPresent={}, cardPresent={}",
+                    merchant != null, card != null);
+            return new BlockResponse(merchant, card, added);
+        } finally {
+            initializationLock.unlock();
+        }
+    }
 
-        boolean added = false;
-        if (merchant != null) {
-            final String item = "merchant:" + merchant;
-            added = insertItem(item, "added");
+    /**
+     * Removes a merchant ban, card-number ban, or both by rebuilding the Bloom filter.
+     *
+     * @param merchantId optional merchant identifier
+     * @param cardNumber optional card number
+     * @return normalized values and removal result
+     */
+    public RemovalResponse remove(final String merchantId, final String cardNumber) {
+        final String merchant = normalizeOptional(merchantId);
+        final String card = normalizeOptionalCardNumber(cardNumber);
+        if (merchant == null && card == null) {
+            throw new InvalidRequestException("At least one of merchantId or cardNumber is required");
         }
-        if (card != null) {
-            final String item = "card:" + card;
-            final boolean cardAdded = insertItem(item, "added");
-            added |= cardAdded;
+
+        initializationLock.lock();
+        try {
+            requireBlockList();
+            boolean removed = false;
+            if (merchant != null) {
+                removed = markRemoved("merchant:" + merchant);
+            }
+            if (card != null) {
+                removed |= markRemoved("card:" + card);
+            }
+            if (removed) {
+                rebuildBloomFilter();
+            }
+            log.info("Removed fintech block-list items; merchantPresent={}, cardPresent={}, removed={}",
+                    merchant != null, card != null, removed);
+            return new RemovalResponse(merchant, card, removed);
+        } finally {
+            initializationLock.unlock();
         }
-        log.info("Added fintech block-list items; merchantPresent={}, cardPresent={}", merchant != null, card != null);
-        return new BlockResponse(merchant, card, added);
     }
 
     /**
@@ -169,7 +212,8 @@ public class FintechScreeningService {
 
     private boolean containsBlockedItem(final String item) {
         final boolean bloomMatch = bloomFilter.contains(item);
-        final boolean blocked = blockedItems.containsKey(item);
+        final String source = blockedItems.get(item);
+        final boolean blocked = source != null && !REMOVED_SOURCE.equals(source);
         requireBlockList();
         if (blocked && !bloomMatch) {
             log.warn("Bloom filter is missing an identifier present in the authoritative block list");
@@ -177,9 +221,38 @@ public class FintechScreeningService {
         return blocked;
     }
 
-    private boolean insertItem(final String item, final String source) {
+    private void insertSeedItem(final String item) {
+        final String existingSource = blockedItems.putIfAbsent(item, "seed");
+        if (existingSource == null || !REMOVED_SOURCE.equals(existingSource)) {
+            bloomFilter.add(item);
+        }
+    }
+
+    private boolean insertApiItem(final String item) {
+        final String existingSource = blockedItems.put(item, "added");
         bloomFilter.add(item);
-        return blockedItems.putIfAbsent(item, source) == null;
+        return existingSource == null || REMOVED_SOURCE.equals(existingSource);
+    }
+
+    private boolean markRemoved(final String item) {
+        final String existingSource = blockedItems.get(item);
+        if (existingSource == null || REMOVED_SOURCE.equals(existingSource)) {
+            return false;
+        }
+        blockedItems.put(item, REMOVED_SOURCE);
+        return true;
+    }
+
+    private void rebuildBloomFilter() {
+        bloomFilter.delete();
+        if (!bloomFilter.tryInit(expectedInsertions, falsePositiveProbability)) {
+            throw new IllegalStateException("Could not rebuild Redis Bloom filter");
+        }
+        blockedItems.readAllMap().entrySet().stream()
+                .filter(entry -> !METADATA_KEY.equals(entry.getKey()))
+                .filter(entry -> !REMOVED_SOURCE.equals(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .forEach(bloomFilter::add);
     }
 
     private void requireBlockList() {
@@ -197,5 +270,37 @@ public class FintechScreeningService {
 
     private String normalize(final String value) {
         return value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String normalizeOptionalCardNumber(final String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return normalizeCardNumber(value);
+    }
+
+    private String normalizeCardNumber(final String value) {
+        final String cardNumber = value.replaceAll("[\\s-]", "");
+        if (!cardNumber.matches("\\d{13,19}") || !passesLuhnCheck(cardNumber)) {
+            throw new InvalidRequestException("Card number must contain 13 to 19 digits and pass the Luhn check");
+        }
+        return cardNumber;
+    }
+
+    private boolean passesLuhnCheck(final String cardNumber) {
+        int sum = 0;
+        boolean doubleDigit = false;
+        for (int index = cardNumber.length() - 1; index >= 0; index--) {
+            int digit = cardNumber.charAt(index) - '0';
+            if (doubleDigit) {
+                digit *= 2;
+                if (digit > 9) {
+                    digit -= 9;
+                }
+            }
+            sum += digit;
+            doubleDigit = !doubleDigit;
+        }
+        return sum % 10 == 0;
     }
 }

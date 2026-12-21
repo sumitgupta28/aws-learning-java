@@ -25,8 +25,8 @@ app:
     seeded-items:
       - "merchant:merchant-fraud-001"
       - "merchant:merchant-sanctions-7"
-      - "card:card-hash-stolen-001"
-      - "card:card-hash-chargeback-7"
+      - "card:4242424242424242"
+      - "card:5555555555554444"
   ticketing:
     seat-count: 20
     hold-duration-seconds: 30

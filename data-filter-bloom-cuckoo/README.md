@@ -1,8 +1,8 @@
 # Distributed Bloom & Cuckoo Filter Lab
 
-A full-stack reference application comparing an append-only **Bloom filter** fraud screen with a deletable **Cuckoo
+A full-stack reference application comparing a rebuildable **Bloom filter** fraud screen with a deletable **Cuckoo
 filter** seat-hold workflow. The Java 21/Spring Boot backend exposes two independent feature APIs, while a React 19 +
-Tailwind workbench makes false-positive behavior, insert-only sanctions, expiration, double-book rejection, release, and
+Tailwind workbench makes false-positive behavior, rebuild-based sanctions removal, expiration, double-book rejection, release, and
 confirmation visible.
 
 ---
@@ -26,7 +26,7 @@ Cuckoo filters support native item removal and often beat Bloom filters on space
 
 | Dimension | Bloom Filter | Cuckoo Filter |
 | --- | --- | --- |
-| **Deletions** | **No** (clearing shared bits can cause false negatives for other keys; counting variants add substantial memory overhead) | **Yes** (delete a matching fingerprint from either candidate bucket, provided no duplicate collisions are risked) |
+| **Deletions** | **Not natively safe** (this demo persists exact membership and rebuilds the bit array from active values) | **Yes** (delete a matching fingerprint from either candidate bucket, provided no duplicate collisions are risked) |
 | **Space Efficiency** | Very strong for large append-only sets or higher false-positive tolerances | Often **smaller** than Bloom filters when target false-positive rate is **< ~3%** |
 | **Lookup Speed & Cache Locality** | Checks $k$ bit locations (can incur more scattered memory accesses as $k$ grows) | Checks **2 buckets** (typically strong cache locality in practice) |
 | **Insertion & Saturation Behavior** | Degrades smoothly as bits fill (false-positive rate rises gradually; no hard insertion failure) | Can fail or slow down near high table load (~90–95%+) if relocation chains hit their limit, requiring resize/rebuild |
@@ -47,7 +47,7 @@ If you share your **expected item count**, **target false-positive rate**, and *
   correctness requirements differ.
 - **Alternatives:** Store every check in a relational table, retain everything in a Java set, or use one filter for both
   workflows. Those approaches either add storage/latency or make deletion semantics misleading.
-- **Chosen approach:** Redisson's Redis-backed `RBloomFilter` provides append-only membership for sanctions, and
+- **Chosen approach:** Redisson's Redis-backed `RBloomFilter` provides rebuildable membership for sanctions, and
   `RCuckooFilter` provides deletable approximate membership for short-lived seats. Both use authoritative Redis maps.
 
 ```mermaid
@@ -128,17 +128,25 @@ curl -s http://localhost:8100/api/fintech/status | jq
 curl -s http://localhost:8100/api/fintech/redis | jq   # raw Redis keys behind the filter
 
 curl -s -H 'Content-Type: application/json' \
-  -d '{"merchantId":"merchant-fraud-001","cardHash":"card-safe"}' \
+  -d '{"merchantId":"merchant-fraud-001","cardNumber":"4111111111111111"}' \
   http://localhost:8100/api/fintech/screen | jq
 # authorized: false; reason identifies the blocked merchant
 
 curl -s -H 'Content-Type: application/json' \
-  -d '{"merchantId":"merchant-new-demo","cardHash":""}' \
+  -d '{"merchantId":"merchant-new-demo","cardNumber":""}' \
   http://localhost:8100/api/fintech/block | jq
 # added: true and the seededItems/addedItems status lists are available from /status
+
+curl -s -X DELETE -H 'Content-Type: application/json' \
+  -d '{"merchantId":"merchant-new-demo"}' \
+  http://localhost:8100/api/fintech/block | jq
+# removed: true and the Bloom bit array is rebuilt from the remaining active entries
 ```
 
-The Bloom workflow is insert-only: blocked values have no delete endpoint.
+Bloom membership cannot be deleted by clearing shared bits safely. The delete endpoint records a tombstone in the
+authoritative Redis hash, then rebuilds the Bloom filter from active entries under the distributed initialization
+lock. Tombstones keep configured seed values removed across application restarts; adding the same identifier again
+reactivates it.
 
 ### Cuckoo filter seat holds
 
@@ -169,7 +177,7 @@ npm test
 npm run build
 ```
 
-Backend tests cover screening, insert-only blocking, seat hold conflicts, release, confirmation, expiration state, and
+Backend tests cover screening, blocking and rebuilding after removal, seat hold conflicts, release, confirmation, expiration state, and
 validation/error contracts. The opt-in Redis integration tests require the Compose service and use isolated keys.
 The frontend build is the strict type-check/build gate.
 
@@ -198,7 +206,9 @@ preserves the volume.
 - The Bloom filter is repopulated from the map on startup. Redis failures fail the request rather than authorizing it.
   A missing authoritative map is rejected when detectable. Complete Redis data loss cannot be detected from Redis alone;
   the single Compose instance is not a highly available or production-grade authoritative store.
-- Bloom insertions are intentionally irreversible. False-positive removals are impossible without rebuilding a filter.
+- Bloom removals rebuild the bit array. This is correct for the demo but adds O(n) work and briefly serializes writes
+  under the distributed lock; very large production filters should use a versioned key swap or another deletable
+  structure instead.
 - Ticketing uses a distributed lock and conditional Redis map updates; exact seat state, not the Cuckoo filter, decides
   availability. The filter is rebuilt from the map on startup and after an interrupted marked update. Redis operations
   are not a single transaction; filter state may temporarily diverge. Instances should use synchronized clocks.

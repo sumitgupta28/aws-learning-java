@@ -43,13 +43,20 @@ class FintechScreeningServiceTest {
         lenient().when(bloom.add(anyString())).thenAnswer(invocation -> bloomItems.add(invocation.getArgument(0)));
         lenient().when(bloom.contains(anyString())).thenAnswer(invocation -> bloomItems.contains(invocation.getArgument(0)));
         lenient().when(bloom.count()).thenAnswer(invocation -> (long) bloomItems.size());
+        lenient().when(bloom.delete()).thenAnswer(invocation -> {
+            bloomItems.clear();
+            return true;
+        });
         lenient().when(blocked.keySet()).thenAnswer(invocation -> items.keySet());
         lenient().when(blocked.readAllMap()).thenAnswer(invocation -> Map.copyOf(items));
         lenient().when(blocked.containsKey(anyString())).thenAnswer(invocation -> items.containsKey(invocation.getArgument(0)));
+        lenient().when(blocked.get(anyString())).thenAnswer(invocation -> items.get(invocation.getArgument(0)));
         lenient().when(blocked.putIfAbsent(anyString(), anyString())).thenAnswer(invocation ->
                 items.putIfAbsent(invocation.getArgument(0), invocation.getArgument(1)));
+        lenient().when(blocked.put(anyString(), anyString())).thenAnswer(invocation ->
+                items.put(invocation.getArgument(0), invocation.getArgument(1)));
         service = new FintechScreeningService(1000, 0.01, new FintechSeedProperties(
-                List.of("merchant:merchant-fraud-001", "card:custom-card")), redisson, "test");
+                List.of("merchant:merchant-fraud-001", "card:4242424242424242")), redisson, "test");
         service.initializeSeedData();
     }
 
@@ -65,7 +72,7 @@ class FintechScreeningServiceTest {
 
     @Test
     void seededMerchantIsRejected() {
-        ScreenResponse result = service.screen("MERCHANT-FRAUD-001", "safe-card");
+        ScreenResponse result = service.screen("MERCHANT-FRAUD-001", "4111111111111111");
 
         assertThat(result.authorized()).isFalse();
         assertThat(result.reason()).isEqualTo("BANNED_MERCHANT");
@@ -73,36 +80,61 @@ class FintechScreeningServiceTest {
 
     @Test
     void configuredSeedsAreScreenedAndReported() {
-        assertThat(service.screen("safe-merchant", "custom-card").reason()).isEqualTo("BANNED_CARD");
+        assertThat(service.screen("safe-merchant", "4242424242424242").reason()).isEqualTo("BANNED_CARD");
         assertThat(service.status().seededItems())
-                .containsExactly("card:custom-card", "merchant:merchant-fraud-001");
+                .containsExactly("card:4242424242424242", "merchant:merchant-fraud-001");
     }
 
     @Test
     void authoritativeListRejectsEvenIfBloomFilterIsIncomplete() {
         when(bloom.contains("merchant:merchant-fraud-001")).thenReturn(false);
-        assertThat(service.screen("merchant-fraud-001", "safe").reason()).isEqualTo("BANNED_MERCHANT");
+        assertThat(service.screen("merchant-fraud-001", "4111111111111111").reason()).isEqualTo("BANNED_MERCHANT");
     }
 
     @Test
     void redisErrorsAreNotTreatedAsAuthorization() {
         when(bloom.contains("merchant:safe")).thenThrow(new IllegalStateException("Redis unavailable"));
-        assertThatThrownBy(() -> service.screen("safe", "safe-card"))
+        assertThatThrownBy(() -> service.screen("safe", "4111111111111111"))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Redis unavailable");
     }
 
     @Test
     void newlyBlockedCardIsRejectedAndReported() {
-        service.block(null, "card-hash-new");
+        service.block(null, "5555 5555 5555 4444");
 
-        assertThat(service.screen("safe-merchant", "CARD-HASH-NEW").reason()).isEqualTo("BANNED_CARD");
-        assertThat(service.status().addedItems()).containsExactly("card:card-hash-new");
+        assertThat(service.screen("safe-merchant", "5555555555554444").reason()).isEqualTo("BANNED_CARD");
+        assertThat(service.status().addedItems()).containsExactly("card:5555555555554444");
         assertThat(service.status().approximateElementCount()).isPositive();
     }
 
     @Test
+    void removedItemIsAuthorizedAndRebuiltFromRemainingEntries() {
+        service.block(null, "5555555555554444");
+
+        assertThat(service.remove(null, "5555 5555 5555 4444").removed()).isTrue();
+        assertThat(service.screen("safe-merchant", "5555555555554444").authorized()).isTrue();
+        assertThat(service.status().addedItems()).isEmpty();
+        assertThat(service.status().approximateElementCount()).isEqualTo(2);
+    }
+
+    @Test
+    void removedSeedStaysRemovedDuringInitialization() {
+        assertThat(service.remove("merchant-fraud-001", null).removed()).isTrue();
+
+        service.initializeSeedData();
+
+        assertThat(service.screen("merchant-fraud-001", "4111111111111111").authorized()).isTrue();
+        assertThat(service.status().seededItems()).doesNotContain("merchant:merchant-fraud-001");
+    }
+
+    @Test
+    void removeReportsFalseWhenItemIsAlreadyAbsent() {
+        assertThat(service.remove("unknown-merchant", null).removed()).isFalse();
+    }
+
+    @Test
     void unknownRequestIsAuthorized() {
-        ScreenResponse result = service.screen("safe-merchant", "safe-card");
+        ScreenResponse result = service.screen("safe-merchant", "4111111111111111");
 
         assertThat(result.authorized()).isTrue();
         assertThat(result.reason()).isEqualTo("AUTHORIZED");
@@ -111,5 +143,12 @@ class FintechScreeningServiceTest {
     @Test
     void blockRequiresAtLeastOneItem() {
         assertThatThrownBy(() -> service.block(" ", null)).isInstanceOf(InvalidRequestException.class);
+    }
+
+    @Test
+    void cardNumberMustPassLuhnCheck() {
+        assertThatThrownBy(() -> service.screen("safe-merchant", "4242424242424241"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Luhn");
     }
 }

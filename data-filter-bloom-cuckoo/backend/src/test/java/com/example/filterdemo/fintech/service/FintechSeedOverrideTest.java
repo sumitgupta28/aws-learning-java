@@ -15,7 +15,7 @@ import java.util.UUID;
 @EnabledIfEnvironmentVariable(named = "REDIS_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(properties = {
         "app.fintech.seeded-items[0]=merchant:custom-merchant",
-        "app.fintech.seeded-items[1]=card:custom-card"
+        "app.fintech.seeded-items[1]=card:5555555555554444"
 })
 class FintechSeedOverrideTest {
 
@@ -40,9 +40,11 @@ class FintechSeedOverrideTest {
 
     @Test
     void configuredListReplacesDefaultSeeds() {
-        assertThat(service.status().seededItems()).containsExactly("card:custom-card", "merchant:custom-merchant");
-        assertThat(service.screen("CUSTOM-MERCHANT", "safe").reason()).isEqualTo("BANNED_MERCHANT");
-        assertThat(service.screen("safe", "custom-card").reason()).isEqualTo("BANNED_CARD");
-        assertThat(service.screen("merchant-fraud-001", "safe").authorized()).isTrue();
+        assertThat(service.status().seededItems())
+                .containsExactly("card:5555555555554444", "merchant:custom-merchant");
+        assertThat(service.screen("CUSTOM-MERCHANT", "4111111111111111").reason())
+                .isEqualTo("BANNED_MERCHANT");
+        assertThat(service.screen("safe", "5555555555554444").reason()).isEqualTo("BANNED_CARD");
+        assertThat(service.screen("merchant-fraud-001", "4111111111111111").authorized()).isTrue();
     }
 }

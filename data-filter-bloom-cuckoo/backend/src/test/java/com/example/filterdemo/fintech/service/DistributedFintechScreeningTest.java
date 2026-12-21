@@ -31,10 +31,15 @@ class DistributedFintechScreeningTest {
             first.initializeSeedData();
             second.initializeSeedData();
 
-            assertThat(first.block(null, "shared-card").added()).isTrue();
-            assertThat(second.screen("safe", "SHARED-CARD").reason()).isEqualTo("BANNED_CARD");
-            assertThat(second.block(null, "shared-card").added()).isFalse();
-            assertThat(second.status().addedItems()).containsExactly("card:shared-card");
+            assertThat(first.block(null, "5555555555554444").added()).isTrue();
+            assertThat(second.screen("safe", "5555555555554444").reason()).isEqualTo("BANNED_CARD");
+            assertThat(second.block(null, "5555555555554444").added()).isFalse();
+            assertThat(second.status().addedItems()).containsExactly("card:5555555555554444");
+            assertThat(second.remove(null, "5555555555554444").removed()).isTrue();
+            assertThat(first.screen("safe", "5555555555554444").authorized()).isTrue();
+            assertThat(firstClient.<String>getBloomFilter(prefix + ":bloom")
+                    .contains("card:5555555555554444")).isFalse();
+            assertThat(first.block(null, "5555555555554444").added()).isTrue();
 
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 final var firstInsert = executor.submit(() -> first.block("concurrent", null).added());
@@ -44,8 +49,9 @@ class DistributedFintechScreeningTest {
 
             firstClient.getBloomFilter(prefix + ":bloom").delete();
             first.initializeSeedData();
-            assertThat(second.screen("safe", "shared-card").reason()).isEqualTo("BANNED_CARD");
-            assertThat(secondClient.<String>getBloomFilter(prefix + ":bloom").contains("card:shared-card")).isTrue();
+            assertThat(second.screen("safe", "5555555555554444").reason()).isEqualTo("BANNED_CARD");
+            assertThat(secondClient.<String>getBloomFilter(prefix + ":bloom")
+                    .contains("card:5555555555554444")).isTrue();
 
             final FintechScreeningService mismatch = new FintechScreeningService(2000, 0.01, seeds, secondClient, prefix);
             assertThatThrownBy(mismatch::initializeSeedData)
@@ -53,7 +59,7 @@ class DistributedFintechScreeningTest {
                     .hasMessageContaining("parameters do not match");
 
             firstClient.getMap(prefix + ":blocked").delete();
-            assertThatThrownBy(() -> second.screen("safe", "shared-card"))
+            assertThatThrownBy(() -> second.screen("safe", "5555555555554444"))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("block list is missing");
             assertThatThrownBy(second::initializeSeedData)
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("block list is missing");

@@ -4,6 +4,7 @@ import com.example.filterdemo.common.RedisKeyView;
 import com.example.filterdemo.fintech.dto.BlockRequest;
 import com.example.filterdemo.fintech.dto.BlockResponse;
 import com.example.filterdemo.fintech.dto.FilterStatus;
+import com.example.filterdemo.fintech.dto.RemovalResponse;
 import com.example.filterdemo.fintech.dto.ScreenRequest;
 import com.example.filterdemo.fintech.dto.ScreenResponse;
 import com.example.filterdemo.fintech.service.FintechScreeningService;
@@ -15,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,34 +42,49 @@ public class FintechController {
     }
 
     /**
-     * Screens a merchant and card hash without exposing the auxiliary set.
+     * Screens a merchant and card number without exposing the auxiliary set.
      *
-     * @param request merchant and card-hash request
+     * @param request merchant and card-number request
      * @return screening result
      */
-    @Operation(summary = "Authorize a merchant and card hash")
+    @Operation(summary = "Authorize a merchant and card number")
     @ApiResponse(responseCode = "200", description = "Identifier screened")
     @ApiResponse(responseCode = "400", description = "Invalid request")
     @PostMapping("/screen")
     public ScreenResponse screen(@Valid @RequestBody final ScreenRequest request) {
         log.debug("Screening fintech identifier");
-        return screeningService.screen(request.merchantId(), request.cardHash());
+        return screeningService.screen(request.merchantId(), request.cardNumber());
     }
 
     /**
-     * Adds a merchant, card hash, or both to the block list.
+     * Adds a merchant, card number, or both to the block list.
      *
-     * @param request merchant and card-hash request
+     * @param request merchant and card-number request
      * @return block insertion result
      */
-    @Operation(summary = "Add merchant or card-hash bans")
+    @Operation(summary = "Add merchant or card-number bans")
     @ApiResponse(responseCode = "201", description = "Ban added to block-list structures")
     @ApiResponse(responseCode = "400", description = "Invalid request")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/block")
     public BlockResponse block(@Valid @RequestBody final BlockRequest request) {
         log.info("Blocking fintech identifier");
-        return screeningService.block(request.merchantId(), request.cardHash());
+        return screeningService.block(request.merchantId(), request.cardNumber());
+    }
+
+    /**
+     * Removes a merchant, card number, or both from the block list.
+     *
+     * @param request merchant and card-number request
+     * @return block removal result
+     */
+    @Operation(summary = "Remove merchant or card-number bans")
+    @ApiResponse(responseCode = "200", description = "Ban removed from block-list structures")
+    @ApiResponse(responseCode = "400", description = "Invalid request")
+    @DeleteMapping("/block")
+    public RemovalResponse remove(@Valid @RequestBody final BlockRequest request) {
+        log.info("Removing fintech identifier from block list");
+        return screeningService.remove(request.merchantId(), request.cardNumber());
     }
 
     /**
