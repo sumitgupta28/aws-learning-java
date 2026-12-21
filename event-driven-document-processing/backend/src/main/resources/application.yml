@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: event-driven-document-processing-backend
+
+server:
+  port: ${SERVER_PORT:8099}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5179}
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    endpoint: ${AWS_ENDPOINT_URL:}
+    presign-endpoint: ${AWS_PRESIGN_ENDPOINT_URL:${AWS_ENDPOINT_URL:}}
+    ingest-bucket: ${DOCUMENT_INGEST_BUCKET:edp-local-ingest}
+    processed-bucket: ${DOCUMENT_PROCESSED_BUCKET:edp-local-processed}
+    documents-table: ${DOCUMENT_TABLE_NAME:edp-local-documents}
+    presign-duration: ${DOCUMENT_PRESIGN_DURATION:PT15M}

@@ -1,0 +1,13 @@
+aws_region      = "us-east-1"
+environment     = "prod"
+frontend_origin = "https://app.example.com"
+
+lambda_jar_path = "../../../processor-lambda/build/libs/document-processor.jar"
+
+# Optional custom domain. Leave all three values empty to use the CloudFront domain.
+domain_name         = ""
+hosted_zone_name    = ""
+acm_certificate_arn = ""
+
+# Optional CloudWatch alarm email. AWS sends a subscription confirmation.
+alert_email = ""

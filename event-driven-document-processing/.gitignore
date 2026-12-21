@@ -1,0 +1,7 @@
+**/.terraform/
+**/.terraform.tfstate.lock.info
+**/terraform.tfstate
+**/terraform.tfstate.backup
+**/tfplan
+infra/envs/aws/terraform.tfvars
+upload-response.json
