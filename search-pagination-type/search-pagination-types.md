@@ -4,15 +4,25 @@ The primary types of REST API pagination are **Offset-based, Page-based, Cursor-
 
 ## Core Pagination Methods
 
-* **Offset-based Pagination:** Clients pass an `offset` (how many records to skip) and a `limit` (how many records to return), such as `GET /items?offset=40&limit=20`. It maps directly to SQL `LIMIT` and `OFFSET` clauses, making it simple to build, though performance degrades on deep pages because the database still scans skipped rows.
+* **Offset-based Pagination:** 
+    - Clients pass an `offset` (how many records to skip) and a `limit` (how many records to return), such as `GET /items?offset=40&limit=20`. 
+    - It maps directly to SQL `LIMIT` and `OFFSET` clauses, making it simple to build, though performance degrades on deep pages because the database still scans skipped rows.
 ---
-* **Page-based Pagination:** A variation of offset pagination where clients request a specific page number and `pageSize` (or `size`), such as `GET /items?page=3&pageSize=20`. It works well for traditional UIs with numbered page links, but suffers from the same deep-offset performance drop and can show duplicate or skipped items if records are inserted or deleted while browsing.
+* **Page-based Pagination:** 
+    - A variation of offset pagination where clients request a specific page number and `pageSize` (or `size`), such as `GET /items?page=3&pageSize=20`. 
+    - It works well for traditional UIs with numbered page links, but suffers from the same deep-offset performance drop and can show duplicate or skipped items if records are inserted or deleted while browsing.
 ---
-* **Cursor-based Pagination:** The server returns an opaque, encoded pointer (`cursor` or `nextPageToken`) referencing a specific record, which the client sends back in the next request (e.g., `GET /items?after=xyz123&limit=20`). It scales efficiently on massive, real-time datasets and prevents missed or duplicate items during live updates, though users cannot jump directly to an arbitrary page number.
+* **Cursor-based Pagination:** 
+    - The server returns an opaque, encoded pointer (`cursor` or `nextPageToken`) referencing a specific record, which the client sends back in the next request (e.g., `GET /items?after=xyz123&limit=20`). 
+    - It scales efficiently on massive, real-time datasets and prevents missed or duplicate items during live updates, though users cannot jump directly to an arbitrary page number.
 ---
-* **Keyset (Seek) Pagination:** Clients filter results using a sequential, indexed field from the last seen record—such as an auto-incrementing ID—via parameters like `since_id` (e.g., `GET /items?since_id=500&limit=20`). It delivers fast, consistent `WHERE`-clause lookups without the overhead of encoding opaque cursors, but tightly couples pagination to a strict sort order.
+* **Keyset (Seek) Pagination:** 
+    - Clients filter results using a sequential, indexed field from the last seen record—such as an auto-incrementing ID—via parameters like `since_id` (e.g., `GET /items?since_id=500&limit=20`). 
+    - It delivers fast, consistent `WHERE`-clause lookups without the overhead of encoding opaque cursors, but tightly couples pagination to a strict sort order.
 ---
-* **Time-based Pagination:** A specialized form of keyset pagination that slices data using timestamps or date ranges (e.g., `GET /logs?start_time=2026-01-01T00:00:00Z&limit=50`). It is ideal for chronological feeds, event logs, and analytics, provided every record has a reliable, unique timestamp.
+* **Time-based Pagination:** 
+    - A specialized form of keyset pagination that slices data using timestamps or date ranges (e.g., `GET /logs?start_time=2026-01-01T00:00:00Z&limit=50`). 
+    - It is ideal for chronological feeds, event logs, and analytics, provided every record has a reliable, unique timestamp.
 ---
 
 ## Comparison of Approaches
