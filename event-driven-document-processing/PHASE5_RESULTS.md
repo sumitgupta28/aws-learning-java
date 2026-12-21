@@ -29,7 +29,7 @@ Both `infra/envs/local` and `infra/envs/aws` initialize and report valid configu
 Local:
 
 ```bash
-make phase0-start
+make floci-start
 make phase3-build
 make phase1-apply
 ```

@@ -32,7 +32,6 @@ flowchart LR
 
 | Phase | Status | Purpose |
 |---|---|---|
-| Phase 0 | Implemented and verified | Floci probe for S3-to-Lambda, DynamoDB, retry, and SQS DLQ behavior |
 | Phase 1 | Implemented; awaiting local end-to-end verification | Reusable Terraform modules and `infra/envs/local` |
 | Phase 2 | Implemented and tested | Spring Boot document API and presigned upload/download URLs |
 | Phase 3 | Implemented and tested | Java Lambda for image thumbnails and PDF metadata |
@@ -40,8 +39,7 @@ flowchart LR
 | Phase 5 | Implemented and Terraform-validated | AWS production parity, CloudFront, monitoring, optional domain |
 
 The application modules are usable together after applying the implemented Phase 1 local environment. See
-[requirements.md](./requirements.md) for the complete specification and [PHASE0_RESULTS.md](./PHASE0_RESULTS.md) for the
-proven local event contract.
+[requirements.md](./requirements.md) for the complete specification.
 
 ## Layout
 
@@ -50,7 +48,6 @@ proven local event contract.
 | `backend/` | Phase 2 Spring Boot API, DynamoDB repository, presigning, RFC 7807 errors |
 | `processor-lambda/` | Phase 3 S3-event Lambda, image/PDF processing, idempotent state transitions |
 | `frontend/` | Phase 4 React/Vite/Tailwind upload and monitoring UI |
-| `phase0/` | Verified Floci infrastructure and Lambda probe |
 | `infra/` | Shared Terraform modules plus Floci and AWS environments |
 | `requirements.md` | Architecture, constraints, and five-phase implementation plan |
 | `DEPLOYMENT_AWS.md` | Draft Phase 5 AWS deployment and validation runbook |
@@ -66,8 +63,13 @@ proven local event contract.
 | React/Vite UI | `5179` | Spring Boot API |
 | Swagger UI | `8099` | Spring Boot OpenAPI |
 
-The Phase 0 Docker network is `edp-phase0-net`. Lambda containers reach Floci as `http://floci:4566`; host applications
-and browsers use `http://localhost:4566`.
+The Docker network is `edp-net`. Lambda containers reach Floci as `http://floci:4566`; host applications
+use `http://localhost:4566`, while the Floci UI sidecar uses Docker Desktop's `host.docker.internal` gateway to reach
+the published Floci port.
+
+Open the web console through <http://localhost:4566/_floci/ui>; it starts the sidecar and redirects to
+<http://localhost:4500/>. Do not set the Lambda-only endpoint to localhost. `floci` is resolvable only inside
+`edp-net`.
 
 ## Prerequisites
 
@@ -75,7 +77,7 @@ and browsers use `http://localhost:4566`.
 - Node.js 20+
 - npm
 - Docker with Compose
-- Terraform 1.15+ and AWS CLI for Phase 0 infrastructure verification
+- Terraform 1.15+ and AWS CLI for infrastructure verification
 - `jq` for the documented shell verification
 
 ## Quick start
@@ -89,12 +91,12 @@ cd event-driven-document-processing
 ### 1. Start Floci
 
 ```bash
-make phase0-start
+make floci-start
 ```
 
 The Floci container mounts the Docker socket because its Lambda emulator launches runtime containers. Do not run another
-service on port `4566`. `make phase0-stop` preserves the named Floci volume; `make phase0-reset` deletes the Phase 0
-Terraform resources and volume.
+service on port `4566`. `make floci-stop` preserves the named Floci volume; `make floci-reset` removes the local
+emulator volume. Use `make phase1-destroy` separately to remove Terraform-managed application resources.
 
 ### 2. Configure the applications
 
@@ -118,8 +120,6 @@ Apply the Phase 1 environment to create them:
 make phase3-build
 make phase1-apply
 ```
-
-Phase 0 creates separate probe resources and does not satisfy the application modules.
 
 ### 3. Run the backend
 
@@ -193,21 +193,10 @@ Open <http://localhost:5179>. Vite proxies `/api` to `http://localhost:8099`.
 Run the independent gates:
 
 ```bash
-make phase0-build
 make phase2-test phase2-build
 make phase3-test phase3-build
 make phase4-test phase4-build
 ```
-
-Run the verified Phase 0 event path:
-
-```bash
-make phase0-verify
-```
-
-Expected Phase 0 outcomes include a `COMPLETED` DynamoDB marker, an intentional failure marker, and a DLQ message after
-retry. This command provisions and tests only the isolated probe resources, not the Phase 2–4 application tables and
-buckets.
 
 ## Configuration
 

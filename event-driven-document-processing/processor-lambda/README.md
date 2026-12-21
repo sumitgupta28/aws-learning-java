@@ -74,14 +74,12 @@ The Lambda execution role must allow:
 - SQS `SendMessage` is needed by the Lambda asynchronous DLQ service path when configured by the platform.
 
 Configure an S3 `ObjectCreated:*` notification for the ingest bucket and an asynchronous invocation destination or
-dead-letter queue. Preserve the Phase 0's one retry configuration for this learning demo, or raise it intentionally for
+dead-letter queue. Preserve the configured one-retry setting for this learning demo, or raise it intentionally for
 production.
 
 ## Local verification
 
-Phase 1 must first create the ingest bucket, processed bucket, documents table, Lambda role/function, S3 notification,
-and DLQ. The current repository contains the validated Phase 0 probe infrastructure, but not the Phase 1 reusable
-infrastructure yet.
+Phase 1 creates the ingest bucket, processed bucket, documents table, Lambda role/function, S3 notification, and DLQ.
 
 For a locally deployed Phase 3 function, use:
 

@@ -1,25 +1,16 @@
-.PHONY: phase0-build phase0-start phase0-stop phase0-reset phase0-verify phase0-destroy \
+.PHONY: floci-start floci-stop floci-reset \
 	phase2-test phase2-run phase2-build phase3-test phase3-build \
 	phase4-install phase4-test phase4-run phase4-build \
 	infra-validate phase1-plan phase1-apply phase1-destroy phase5-plan
 
-phase0-build:
-	cd phase0/lambda-probe && ./gradlew clean test shadowJar
-
-phase0-start:
+floci-start:
 	docker compose up -d --wait floci
 
-phase0-stop:
+floci-stop:
 	docker compose down
 
-phase0-reset: phase0-destroy
+floci-reset:
 	docker compose down -v
-
-phase0-destroy:
-	cd phase0/terraform && terraform destroy -auto-approve -input=false
-
-phase0-verify: phase0-build phase0-start
-	./phase0/verify.sh
 
 phase2-test:
 	cd backend && ./gradlew test

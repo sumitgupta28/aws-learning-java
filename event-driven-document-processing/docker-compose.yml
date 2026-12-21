@@ -3,7 +3,7 @@ name: event-driven-document-processing
 services:
   floci:
     image: floci/floci:latest
-    container_name: edp-phase0-floci
+    container_name: edp-floci
     hostname: floci
     ports:
       - "4566:4566"
@@ -11,8 +11,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - floci-data:/app/data
     environment:
-      FLOCI_HOSTNAME: floci
-      FLOCI_SERVICES_LAMBDA_DOCKER_NETWORK: edp-phase0-net
+      FLOCI_HOSTNAME: host.docker.internal
+      FLOCI_SERVICES_LAMBDA_DOCKER_NETWORK: edp-net
       FLOCI_SERVICES_LAMBDA_EPHEMERAL: "false"
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthcheck.sh"]
@@ -21,12 +21,12 @@ services:
       retries: 12
       start_period: 10s
     networks:
-      - phase0
+      - local
 
 networks:
-  phase0:
-    name: edp-phase0-net
+  local:
+    name: edp-net
 
 volumes:
   floci-data:
-    name: edp-phase0-floci-data
+    name: edp-floci-data
