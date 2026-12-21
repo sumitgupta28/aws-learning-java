@@ -7,8 +7,12 @@ plus shared exact seat state so false positives do not affect booking decisions.
 ## Decision: problem / alternatives / chosen approach
 
 **Problem:** demonstrate probabilistic membership filters without exposing their false-positive behavior as incorrect
-business outcomes. **Alternatives:** use only exact hash sets, persist state, or use a filter without an authoritative
-check. **Chosen approach:** check the shared Bloom filter and exact Redis map for every fintech decision. The exact map
+business outcomes. 
+
+**Alternatives:** use only exact hash sets, persist state, or use a filter without an authoritative
+check.
+ 
+**Chosen approach:** check the shared Bloom filter and exact Redis map for every fintech decision. The exact map
 protects against incomplete filter state and false positives, at the cost of a Redis lookup on each check. Ticketing
 coordinates transitions across instances using a Redis lock and conditional updates.
 
