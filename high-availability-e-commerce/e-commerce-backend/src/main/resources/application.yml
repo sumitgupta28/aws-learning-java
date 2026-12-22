@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: high-availability-e-commerce
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/orderdb}
+    username: ${SPRING_DATASOURCE_USERNAME:orderapp}
+    password: ${SPRING_DATASOURCE_PASSWORD:orderapp123}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8099}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  aws:
+    endpoint: ${AWS_ENDPOINT_URL:}
+    region: ${AWS_REGION:us-east-1}
+    carts-table: ${CARTS_TABLE_NAME:hae-carts}
+    idempotency-table: ${IDEMPOTENCY_TABLE_NAME:hae-order-idempotency}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+

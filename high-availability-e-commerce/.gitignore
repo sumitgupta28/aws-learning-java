@@ -1,0 +1,8 @@
+.gradle/
+build/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+

@@ -1,0 +1,65 @@
+name: high-availability-e-commerce
+
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: hae-floci
+    hostname: floci
+    ports:
+      - "${FLOCI_HOST_PORT:-4566}:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-data:/app/data
+    environment:
+      FLOCI_HOSTNAME: host.docker.internal
+      FLOCI_SERVICES_ECS_DOCKER_NETWORK: hae-net
+      FLOCI_SERVICES_RDS_DOCKER_NETWORK: hae-net
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    networks:
+      - local
+
+  order-service-dev:
+    build:
+      context: ./e-commerce-backend
+      dockerfile: Dockerfile
+    image: hae/order-service:local
+    profiles: ["development"]
+    depends_on:
+      floci:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      AWS_ENDPOINT_URL: http://floci:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      SPRING_DATASOURCE_URL: jdbc:postgresql://floci:${RDS_PROXY_PORT:-7001}/orderdb
+      SPRING_DATASOURCE_USERNAME: orderapp
+      SPRING_DATASOURCE_PASSWORD: orderapp123
+      CARTS_TABLE_NAME: hae-carts
+      IDEMPOTENCY_TABLE_NAME: hae-order-idempotency
+    ports:
+      - "${ORDER_SERVICE_HOST_PORT:-8099}:8099"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8099"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    networks:
+      - local
+    restart: on-failure
+
+networks:
+  local:
+    name: hae-net
+
+volumes:
+  floci-data:
+    name: hae-floci-data
+

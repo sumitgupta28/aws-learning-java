@@ -26,6 +26,7 @@ documentation, infrastructure, and startup instructions; the repository does not
 | [Distributed Login](./login/README.md) | Secure registration, login, refresh-token rotation, and a multi-region roadmap | Spring Boot, PostgreSQL, JWT, Argon2id, React |
 | [MongoDB Index Lab](./mongodb-index/README.md) | Experiment with unique, geospatial, compound, multikey, and TTL indexes | Spring Boot, Spring Data MongoDB, React |
 | [Pagination Workbench](./search-pagination-type/README.md) | Compare offset, page, cursor, keyset, and time-based pagination over REST and GraphQL | Spring Boot, PostgreSQL, GraphQL, React |
+| [High-Availability E-Commerce](./high-availability-e-commerce/README.md) | Build an idempotent order API with Floci, RDS PostgreSQL, DynamoDB, and a hybrid VPC design | Spring Boot, Floci, Terraform, ECS, RDS, DynamoDB |
 
 Additional background reading: [Top 10 AWS services and project blueprints](./aws-top-10-services-and-projects.md).
 

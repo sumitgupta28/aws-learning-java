@@ -1,0 +1,8 @@
+app:
+  aws:
+    endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+
+logging:
+  level:
+    com.example.highavailabilityecommerce: DEBUG
+
