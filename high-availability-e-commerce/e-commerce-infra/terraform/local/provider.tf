@@ -1,5 +1,5 @@
 provider "aws" {
-  region                      = "us-east-1"
+  region                      = var.aws_region
   access_key                  = "test"
   secret_key                  = "test"
   skip_credentials_validation = true
@@ -8,9 +8,19 @@ provider "aws" {
   skip_region_validation      = true
 
   endpoints {
-    dynamodb = "http://localhost:4566"
-    rds      = "http://localhost:4566"
-    sts      = "http://localhost:4566"
+    acm            = var.floci_endpoint
+    cloudwatchlogs = var.floci_endpoint
+    dynamodb       = var.floci_endpoint
+    ec2            = var.floci_endpoint
+    ecr            = var.floci_endpoint
+    ecs            = var.floci_endpoint
+    elbv2          = var.floci_endpoint
+    iam            = var.floci_endpoint
+    rds            = var.floci_endpoint
+    route53        = var.floci_endpoint
+    sns            = var.floci_endpoint
+    ssm            = var.floci_endpoint
+    sts            = var.floci_endpoint
   }
 }
 

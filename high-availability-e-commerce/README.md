@@ -4,8 +4,8 @@ A Java 21 and Spring Boot 3.5 learning project for a modular-monolith commerce b
 Product, Inventory, Cart, and Order services. The deployment target is a two-AZ ECS/Fargate environment with
 PostgreSQL transactions, DynamoDB carts and idempotency, a private AWS network, and zero-SSH SSM tooling access.
 
-The current milestone runs the local data layer through Floci and the API in a development container on the same
-Docker network. The later infrastructure milestone will deploy the application through Floci ECS before moving to AWS.
+The current milestone runs the local data layer and API through Floci. Terraform deploys the Spring Boot container as
+a Floci-managed ECS/Fargate task on `hae-net`.
 
 The project root contains two modules:
 
@@ -53,31 +53,26 @@ flowchart TB
     subgraph Host["Host machine"]
         Browser["Browser / curl"]
         Terraform["Terraform / AWS CLI"]
-        Port8099["localhost:8099<br/>ORDER_SERVICE_HOST_PORT"]
         Port4566["localhost:4566<br/>FLOCI_HOST_PORT"]
         DockerEngine["Docker Engine<br/>/var/run/docker.sock"]
     end
 
     subgraph HaeNet["Docker network: hae-net"]
-        subgraph Direct["Started directly by Docker Compose"]
-            API["order-service-dev<br/>development profile<br/>container port 8099"]
-            Floci["hae-floci<br/>container port 4566"]
-        end
+        Floci["hae-floci<br/>container port 4566<br/>started by Docker Compose"]
 
         subgraph Managed["Started by Floci through the Docker socket"]
             RdsBackend["RDS PostgreSQL backend"]
-            EcsTask["Future ECS/Fargate task containers"]
+            EcsTask["Order API ECS/Fargate task<br/>container port 8099"]
         end
     end
 
     FlociData[("Named volume<br/>hae-floci-data<br/>mounted at /app/data")]
 
-    Browser --> Port8099
-    Port8099 --> API
+    Browser -->|"docker run --network hae-net"| EcsTask
     Terraform --> Port4566
     Port4566 --> Floci
-    API -->|"AWS SDK<br/>http://floci:4566"| Floci
-    API -->|"JDBC<br/>floci:RDS_PROXY_PORT (7001 by default)"| Floci
+    EcsTask -->|"AWS SDK<br/>http://floci:4566"| Floci
+    EcsTask -->|"JDBC<br/>floci:7001"| Floci
     Floci -->|"FLOCI_SERVICES_RDS_DOCKER_NETWORK=hae-net"| RdsBackend
     Floci -->|"FLOCI_SERVICES_ECS_DOCKER_NETWORK=hae-net"| EcsTask
     Floci <-->|"Docker socket control"| DockerEngine
@@ -86,8 +81,11 @@ flowchart TB
 
 `hae-net` is the only Compose-managed application network. Floci is configured to place Docker-backed RDS and ECS
 workloads on that network, allowing its API and RDS proxies to communicate with generated backend containers.
-`order-service-dev` is a direct Compose service only for the current development milestone; the later ECS milestone
-will replace it with a Floci-managed task. The `development` profile must be selected to start the API container.
+The API has no host port mapping. It runs as a Floci-managed ECS task on `hae-net`, matching its AWS `awsvpc` deployment
+model. Local clients access it through a temporary helper container attached to `hae-net`.
+
+See [phase-wise-deployment.md](./phase-wise-deployment.md) for deployment diagrams and verification gates from Floci
+through AWS, authentication, React, and optional service extraction.
 
 ## Project layout
 
@@ -95,7 +93,7 @@ will replace it with a Floci-managed task. The `development` profile must be sel
 |---|---|
 | `e-commerce-backend/` | Spring Boot modular monolith, Gradle wrapper, tests, and Dockerfile |
 | `e-commerce-infra/terraform/local/` | Floci-targeted RDS and DynamoDB resources |
-| `docker-compose.yml` | Root-level Floci and backend development orchestration |
+| `docker-compose.yml` | Root-level Floci orchestration |
 | `requirements.md` | Full functional, infrastructure, and delivery requirements |
 
 ## Backend feature layout
@@ -177,6 +175,13 @@ Terraform provisions:
 | RDS PostgreSQL | `hae-order-db` |
 | DynamoDB carts | `hae-carts` |
 | DynamoDB idempotency | `hae-order-idempotency` |
+| VPC and application subnets | `hae-vpc`, `hae-application-*` |
+| IAM execution/task roles | `hae-ecs-execution`, `hae-order-task` |
+| CloudWatch log group | `/ecs/hae/order-service` |
+| ECR repository | `hae-order-service` |
+| ECS cluster/service | `hae-cluster`, `hae-order-service` |
+| SSM tooling workload | `hae-tooling`, zero inbound rules |
+| Private Route 53 zone | `hae.internal` |
 
 The Floci RDS proxy currently uses port `7001`. If local state contains a different allocation, inspect it with:
 
@@ -186,24 +191,28 @@ aws --endpoint-url http://localhost:4566 \
   --db-instance-identifier hae-order-db
 ```
 
-Set `RDS_PROXY_PORT` when starting the development application if Floci allocated a different proxy port.
+Set `rds_proxy_port` when applying Terraform if Floci allocated a different proxy port.
 
 ## Start the API
 
-Return to the project root and start the development container:
+Build the local application image from the backend module, then return to the Terraform directory:
 
 ```bash
-cd ../../..
-docker compose --profile development up -d --build order-service-dev
+cd ../../e-commerce-backend
+docker build -t hae/order-service:local .
+
+cd ../e-commerce-infra/terraform/local
+terraform apply
 ```
 
-Expected result: the application listens on `http://localhost:8099` and Flyway reports schema version `v3`.
+Expected result: `hae-order-service` reaches a desired and running count of one. Flyway reports schema version `v3`.
 
-Health and API documentation:
+Because the ECS task uses a private `awsvpc`-style network and has no host port, inspect it from `hae-net`:
 
 ```bash
-curl http://localhost:8099/actuator/health
-curl http://localhost:8099/v3/api-docs
+task_container=$(docker ps --filter name=floci-aws-ecs --format '{{.Names}}' | head -1)
+docker run --rm --network hae-net curlimages/curl:8.17.0 \
+  "http://$task_container:8099/actuator/health"
 ```
 
 Run host-side unit tests independently of Floci:
@@ -216,23 +225,16 @@ cd e-commerce-backend
 ## End-to-end verification
 
 ```bash
-cart=$(curl -sS -X POST http://localhost:8099/api/v1/carts)
-cart_id=$(printf '%s' "$cart" | jq -r .cartId)
-
-curl -sS -X PUT "http://localhost:8099/api/v1/carts/$cart_id/items" \
-  -H 'Content-Type: application/json' \
-  -d '{"productId":"11111111-1111-1111-1111-111111111111","quantity":2}'
-
-curl -sS -X POST http://localhost:8099/api/v1/orders \
-  -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: local-order-001' \
-  -d "{\"cartId\":\"$cart_id\"}"
+cd e-commerce-infra
+./scripts/smoke-test.sh
+./scripts/test-ecs-replacement.sh
 ```
 
-Expected result: a `CONFIRMED` order with a total of `25.00`.
+Expected result: the smoke test verifies health, catalog reads, cart creation, idempotent order submission, CloudWatch
+logs, IAM allow/deny decisions, zero-ingress tooling, SSM command execution, and private Route 53 records. The
+replacement test stops the active ECS task and verifies that ECS launches a replacement.
 
-Repeat the order request with the same key and payload. It must return the same order identifier and must not reduce
-inventory again. Reuse the key with another cart identifier and expect HTTP `409`.
+The smoke test also repeats an order with the same idempotency key and verifies that the order identifier is unchanged.
 
 ## Reset local data
 
@@ -243,7 +245,6 @@ cd e-commerce-infra/terraform/local
 terraform destroy
 
 cd ../../..
-docker compose --profile development down
 docker compose down -v
 ```
 
@@ -257,19 +258,25 @@ resources again.
 - ArchUnit feature-boundary tests pass.
 - Product and Inventory use separate entities and PostgreSQL tables.
 - Terraform applies RDS PostgreSQL and both DynamoDB tables to Floci.
+- Terraform applies VPC, IAM, CloudWatch, ECR, ECS, SSM tooling, and private Route 53 resources to Floci.
 - Flyway applies schema version `v3`.
 - Cart create/update uses Floci DynamoDB.
 - Order creation uses Floci RDS PostgreSQL.
 - Inventory is reduced transactionally.
 - Duplicate idempotency requests return the original order.
 - Conflicting idempotency payloads return HTTP `409`.
+- Floci ECS launches and manages the application task on its private VPC network.
+- CloudWatch receives ECS application logs.
+- IAM simulation verifies DynamoDB allow and deny paths.
+- Stopping the active ECS task causes a replacement task to start.
+- The private tooling workload has zero ingress and accepts SSM command execution.
+- Private Route 53 records exist for the tooling and order-service discovery names.
 
 ## Planned next phase
 
-Expand Terraform to VPC, IAM, ECR or a preloaded-image fallback, ECS/Fargate, EC2/SSM tooling, CloudWatch, and Route 53.
-Validate the deployed task through Floci ECS before introducing the production AWS `dev` and `production`
-environments. Then add shopper/admin authentication and the React/Tailwind UI before extracting the feature packages
-into Gradle modules or independent services.
+Add the production AWS `dev` and `production` environments with ALB, ACM/HTTPS, ECR image publishing, RDS Multi-AZ,
+Secrets Manager, autoscaling, alarms, and SNS. Then add shopper/admin authentication and the React/Tailwind UI before
+extracting feature packages into Gradle modules or independent services.
 
 See [requirements.md](./requirements.md) for the complete scope and acceptance criteria.
 

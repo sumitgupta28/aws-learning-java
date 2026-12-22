@@ -1,5 +1,5 @@
 locals {
-  prefix = "hae"
+  prefix = var.project_name
 }
 
 resource "aws_dynamodb_table" "carts" {
@@ -49,5 +49,9 @@ resource "aws_db_instance" "orders" {
   deletion_protection     = false
   multi_az                = false
   backup_retention_period = 1
+
+  lifecycle {
+    ignore_changes = [port]
+  }
 }
 

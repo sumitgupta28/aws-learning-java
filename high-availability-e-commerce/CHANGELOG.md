@@ -11,4 +11,8 @@
 - Separate Product and Inventory persistence and add public feature gateways for future module extraction.
 - Add ArchUnit rules that prevent cross-feature entity and repository access.
 - Document future React/Tailwind shopper and admin applications with backend role enforcement.
+- Provision Floci VPC, IAM, CloudWatch, ECR, ECS/Fargate, private EC2/SSM tooling, and Route 53 with Terraform.
+- Run the API as a Floci-managed ECS task and verify logs, IAM policy behavior, task replacement, SSM commands, and
+  private DNS.
+- Add repeatable infrastructure smoke tests and a phase-wise deployment architecture document.
 
