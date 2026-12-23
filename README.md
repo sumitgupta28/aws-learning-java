@@ -28,6 +28,7 @@ documentation, infrastructure, and startup instructions; the repository does not
 | [Pagination Workbench](./search-pagination-type/README.md) | Compare offset, page, cursor, keyset, and time-based pagination over REST and GraphQL | Spring Boot, PostgreSQL, GraphQL, React |
 | [High-Availability E-Commerce](./high-availability-e-commerce/README.md) | Build an idempotent order API with Floci, RDS PostgreSQL, DynamoDB, and a hybrid VPC design | Spring Boot, Floci, Terraform, ECS, RDS, DynamoDB |
 | [Event-Sourced Payment Service](./event-sourced-payment-service/README.md) | Explore immutable payment events, transactional outbox delivery, CQRS replay, and aggregate time travel | Spring Boot, PostgreSQL, React, JdbcTemplate, Flyway |
+| [CQRS Payment Service](./cqrs-payments-service/README.md) | Separate payment commands from projected reads with optimistic concurrency, transactional outbox delivery, retry handling, and keyset pagination | Spring Boot 3, PostgreSQL, React, Tailwind, JdbcTemplate, Flyway |
 
 Additional background reading: [Top 10 AWS services and project blueprints](./aws-top-10-services-and-projects.md).
 
@@ -48,6 +49,7 @@ flowchart TD
     DIST --> SAGA[Temporal Saga]
     DIST --> RPC[REST and gRPC]
     DIST --> SHARD[Consistent hashing and multi-region login]
+    DIST --> CQRS[CQRS payment commands and projections]
     DATA --> SEARCH[PostgreSQL, MongoDB and pagination]
     DATA --> GEO[PostGIS and pgvector]
     DATA --> FILTERS[Bloom and Cuckoo filters]
@@ -99,6 +101,23 @@ npm run build
 
 Do not assume ports, environment variables, or build layout are shared. Use the module README as the source of truth.
 
+### Common module working directories
+
+Some demos do not run Gradle from the repository root. Use the documented subdirectory:
+
+| Project | Working directory | Local ports |
+|---|---|---|
+| `file-upload-demo` | `file-upload-demo/file-upload-demo/` | Backend `8080`, UI `5173` |
+| `outbox-pattern-table` | `outbox-pattern-table/order-service/` | Backend `8090`, UI `5174` |
+| `outbox-pattern-cdc` | `outbox-pattern-cdc/order-service-cdc/` | Backend `8091`, UI `5175` |
+| `aws-sqs-sns` | `aws-sqs-sns/` multi-project Gradle root | Services `8092`/`8093`, UI `5176` |
+| `rest-grpc-communication` | `rest-grpc-communication/` multi-project Gradle root | REST `8094`, payment gRPC `9090`, UI `5177` |
+| `geopulse-dispatch` | `geopulse-dispatch/geopulse-dispatch-backend/` | Backend `8098`, UI `5175` |
+| `cqrs-payments-service` | `cqrs-payments-service/cqrs-payments-service-backend/` | Backend `8080`, UI `5181`, PostgreSQL `5434` |
+
+Frontend projects use `npm run build` as the strict TypeScript check and `npm test` for Vitest suites. Integration
+tests that use Testcontainers require a running Docker daemon.
+
 ## Local AWS with Floci
 
 AWS learning projects commonly use [Floci](https://github.com/floci-io/floci) at `http://localhost:4566`:
@@ -114,10 +133,19 @@ Floci state is in-memory unless the project uses a configured persistence mechan
 local Terraform state or require reprovisioning. `aws-sqs-sns` starts its own Floci on port 4566, so stop any shared
 instance first. Project-specific reset and collision behavior is documented in each README.
 
+Repository-specific Floci notes:
+
+- `outbox-pattern-table`: after restarting in-memory Floci, remove stale local Terraform state before applying:
+  `rm -f terraform.tfstate terraform.tfstate.backup && terraform apply` from its Terraform directory.
+- `outbox-pattern-cdc`: initialize Terraform with
+  `terraform init -backend-config=../backend-config/local.s3.tfbackend`; its state is stored in Floci S3.
+- `outbox-pattern-cdc` Jenkins/EKS flows use the Floci network and reset scripts under
+  [`outbox-pattern-cdc/ci`](./outbox-pattern-cdc/ci/). They share state with the demo's Floci-specific ECR and
+  Terraform setup.
+
 ## Development notes
 
 - There is no root Gradle or npm build.
 - Keep new demos as independent top-level projects with their own README and resource naming.
 - Avoid port collisions and shared AWS resource-name collisions between demos.
 - Use the existing Gradle wrapper in the selected module.
-- See [CLAUDE.md](./CLAUDE.md) for repository-specific architecture and implementation conventions.
