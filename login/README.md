@@ -2,6 +2,9 @@
 
 This project evolves in explicit phases so each topology can be understood, run, and documented independently. Completed phases keep their own architecture and decision record; later phases extend the service without rewriting that history. The authoritative roadmap and acceptance criteria remain in [requirements.md](./requirements.md).
 
+For phase topology diagrams, trust boundaries, component ownership, and end-to-end registration, login, refresh,
+logout, profile, and event flows, see [ARCHITECTURE.md](./ARCHITECTURE.md).
+
 ## Phase 1 — secure single-region foundation (completed)
 
 Phase 1 provides a self-contained Spring Boot and React identity demo for secure registration, login, refresh-token rotation, logout, and protected profile access. It uses PostgreSQL, Flyway-managed schema changes, Argon2id password hashing, and short-lived access tokens. The browser-facing API introduced in this phase remains stable through later phases.

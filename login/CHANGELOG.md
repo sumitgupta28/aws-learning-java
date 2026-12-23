@@ -18,3 +18,4 @@ All notable changes to the login service are documented in this file.
 - Phase 2 PostgreSQL streaming replica routing for read-only transactions
 - Phase 2 regional Redis security-state, JWKS, and login-attempt counter infrastructure
 - Phase-separated architecture, decision, and Mermaid diagram documentation
+- Phase-wise architecture and end-to-end data-flow reference covering Phases 1–4
