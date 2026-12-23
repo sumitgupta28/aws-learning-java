@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cqrs_payments
+      POSTGRES_USER: cqrs
+      POSTGRES_PASSWORD: cqrs
+    ports:
+      - "5434:5432"
+    volumes:
+      - cqrs-payments-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cqrs -d cqrs_payments"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  cqrs-payments-postgres-data:

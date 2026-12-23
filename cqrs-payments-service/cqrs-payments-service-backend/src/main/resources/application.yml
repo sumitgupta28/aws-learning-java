@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: cqrs-payments-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/cqrs_payments}
+    username: ${SPRING_DATASOURCE_USERNAME:cqrs}
+    password: ${SPRING_DATASOURCE_PASSWORD:cqrs}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    schemas:
+      - public
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  outbox:
+    enabled: ${OUTBOX_RELAY_ENABLED:true}
+    poll-interval: ${OUTBOX_POLL_INTERVAL:1s}
+    batch-size: ${OUTBOX_BATCH_SIZE:20}
+    max-retries: ${OUTBOX_MAX_RETRIES:5}
+    initial-backoff: ${OUTBOX_INITIAL_BACKOFF:1s}
+    maximum-backoff: ${OUTBOX_MAXIMUM_BACKOFF:1m}
+  query:
+    cursor-secret: ${QUERY_CURSOR_SECRET:local-development-cursor-secret}
+
+logging:
+  level:
+    root: INFO
+    com.payments.cqrs: INFO
