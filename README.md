@@ -27,6 +27,7 @@ documentation, infrastructure, and startup instructions; the repository does not
 | [MongoDB Index Lab](./mongodb-index/README.md) | Experiment with unique, geospatial, compound, multikey, and TTL indexes | Spring Boot, Spring Data MongoDB, React |
 | [Pagination Workbench](./search-pagination-type/README.md) | Compare offset, page, cursor, keyset, and time-based pagination over REST and GraphQL | Spring Boot, PostgreSQL, GraphQL, React |
 | [High-Availability E-Commerce](./high-availability-e-commerce/README.md) | Build an idempotent order API with Floci, RDS PostgreSQL, DynamoDB, and a hybrid VPC design | Spring Boot, Floci, Terraform, ECS, RDS, DynamoDB |
+| [Event-Sourced Payment Service](./event-sourced-payment-service/README.md) | Explore immutable payment events, transactional outbox delivery, CQRS replay, and aggregate time travel | Spring Boot, PostgreSQL, React, JdbcTemplate, Flyway |
 
 Additional background reading: [Top 10 AWS services and project blueprints](./aws-top-10-services-and-projects.md).
 
