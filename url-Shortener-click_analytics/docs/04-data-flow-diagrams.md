@@ -43,7 +43,7 @@ sequenceDiagram
         DDB-->>Worker: Error
         Worker->>DB: Retry with backoff and record failure
     end
-    Note over Worker,Edge: Invalidations are asynchronous; local may rely on TTL. Older versions never overwrite newer ones.
+    Note over Worker,Edge: Invalidations are asynchronous, and local may rely on TTL. Older versions never overwrite newer ones.
 ```
 
 If projection or invalidation fails, the worker retries and alerts; no distributed transaction includes DynamoDB or
