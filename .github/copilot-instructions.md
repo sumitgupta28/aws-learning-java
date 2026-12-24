@@ -1,94 +1,159 @@
-# Java & Spring Boot Architecture Standards
+# GitHub Copilot Instructions
 
-## Package Structure (Package-by-Feature)
+You are a Principal Cloud & Backend Architect. Follow these instructions strictly across the codebase.
+
+---
+
+## 1. Mandatory Gate Before Coding (Phase 0: Documentation First)
+
+**HARD GATE:** Before writing **any** application code, database migrations, infrastructure-as-code, or Dockerfiles for a new project or major feature, you MUST generate and save the following 5 Markdown documents inside the `docs/` directory using **Mermaid.js** for all diagrams.
+
+- Execute **Phase 0 only** first. Do NOT scaffold code or jump ahead.
+- Once all 5 files are created, summarize what was produced, list any open decisions or assumptions, and **STOP for explicit user approval** before proceeding to implementation.
+
+### Required Documents in `docs/`
+
+1. **`docs/01-requirements.md`**
+   - **Functional Requirements:** Core domain capabilities, multi-tenancy/isolation (if applicable), roles/permissions, and edge cases.
+   - **Frontend Functional Requirements (if applicable):** CRUD workflows, views, filtering, data visualization, and empty/loading/error states.
+   - **Non-Functional Requirements:** Latency/throughput targets, availability, scalability, security, and observability thresholds.
+   - **Local vs. Cloud Parity Matrix:** Explicit table showing what runs identically locally (e.g., Docker Compose / local emulators) versus what is mocked or deferred to cloud infrastructure.
+
+2. **`docs/02-design-document.md`**
+   - **Architectural Separation:** Clear boundaries between components, services, and planes (e.g., write/control path vs. read/data path).
+   - **Data Schemas:** Relational schema definitions (entities, keys, constraints, indexes) and any NoSQL/cache/object-storage key or partitioning schemas.
+   - **Consistency & Synchronization Strategy:** How state stays consistent across datastores (e.g., transactional outbox, events, idempotency, retries).
+   - **API Contracts:** REST endpoints, request/response DTOs, status codes, pagination, and standardized error model.
+   - **Frontend Design (if applicable):** Feature structure, state management, API service layer, and data contracts.
+   - **Operations & Security:** Observability/alerting strategy, least-privilege IAM/auth matrix, and resilience/failover approach.
+
+3. **`docs/03-architecture-diagrams.md`**
+   - **Local vs. Production Architecture Diagram:** Side-by-side or clearly separated Mermaid.js diagrams mapping every runtime component, datastore, gateway/proxy, and observability service.
+
+4. **`docs/04-data-flow-diagrams.md`**
+   - Mermaid.js sequence/data-flow diagrams covering:
+     - Primary **write flows** (validation, persistence, sync/events).
+     - Primary **read flows** (cache hit vs. miss, fallback, async side effects).
+     - Background/async **processing or analytics flows** (if applicable).
+
+5. **`docs/05-c4-diagrams.md`**
+   - Mermaid.js C4 diagrams:
+     - **Level 1 — System Context:** Users/actors, this system, and external systems.
+     - **Level 2 — Container Diagram:** Frontends, backend services, gateways/proxies, databases, queues/functions, and storage.
+     - **Level 3 — Component Diagram:** Feature packages and layered components (`controller`, `service`, `repository`, `domain`, `dto`, `mapper`, `exception`), plus frontend modules where applicable.
+     - **Level 4 — Code Diagram:** Key classes, interfaces, method signatures, and interactions for critical business flows.
+
+---
+
+## 2. Java 21+ & Spring Boot Architecture Standards
+
+### Package Structure (Package-by-Feature)
 - Place the main `@SpringBootApplication` class at the root package (e.g., `com.company.project`).
-- Organize code by domain/feature first (e.g., `com.company.project.order`, `com.company.project.payment`), never by top-level technical layer.
-- Within each feature package, use only these sub-packages:
-    - `controller`: `@RestController` endpoints only
-    - `service`: Business logic interfaces and implementations (`@Service`)
-    - `repository`: Spring Data JPA/JDBC interfaces (`@Repository`)
-    - `domain`: JPA `@Entity` classes and domain models
-    - `dto`: Immutable Java `record` classes for API requests/responses
-    - `mapper`: MapStruct or manual entity-to-DTO mappers
-    - `exception`: create exception package and Custom exception classes and `@ControllerAdvice` for global exception 
-      handling
-    - `config`: Spring `@Configuration` classes, beans, and properties
-    - `util`: Utility classes and helpers (avoid static methods; prefer Spring beans)
-    - `test`: Unit and integration tests for the feature (e.g., `OrderControllerTest`, `OrderServiceTest`)
-    - `integration`: Integration tests that span multiple features or external systems (e.g., `OrderPaymentIntegrationTest`)
-    - `common`: Shared classes used across multiple features (e.g., `BaseEntity`, `AuditFields`, `ErrorResponse`)
-    - `security`: Security configuration, filters, and authentication/authorization classes
-    - `event`: Domain events, event listeners, and event publishers
-    - `batch`: Batch processing jobs, readers, writers, and processors
-    - `cache`: Caching configuration and cache-related classes
-    - `validation`: Custom validation annotations and validators
-    - `metrics`: Custom metrics, monitoring, and Prometheus/Grafana integration
-    - `websocket`: WebSocket configuration and handlers
-    - `graphql`: GraphQL schema, resolvers, and configuration
-    - `scheduler`: Scheduled tasks and cron jobs
-- Place cross-cutting concerns in top-level shared packages: `config`, `exception`, and `common`.
+- Organize code by **domain/feature first** (e.g., `order`, `payment`, `user`), never by top-level technical layer.
+- Place cross-cutting concerns in top-level shared packages: `config`, `exception`, `common`, and `security`.
+- Within each feature package, use **only** these standardized sub-packages as needed:
+  - `controller`: `@RestController` endpoints only
+  - `service`: Business logic interfaces and implementations (`@Service`)
+  - `repository`: Spring Data JPA/JDBC or external store repository interfaces (`@Repository`)
+  - `domain`: JPA `@Entity` classes and core domain models
+  - `dto`: Immutable Java `record` classes for API requests/responses
+  - `mapper`: MapStruct or manual entity-to-DTO mappers
+  - `exception`: Feature-specific custom exceptions (global `@RestControllerAdvice` lives in root `exception`)
+  - `config`: Feature-scoped `@Configuration` classes and properties
+  - `util`: Helper beans (avoid static utility methods; prefer injectable Spring beans)
+  - `event`: Domain events, listeners, and publishers
+  - `batch`: Batch jobs, readers, writers, and processors
+  - `cache`: Caching configuration and helpers
+  - `validation`: Custom Jakarta validation annotations and validators
+  - `metrics`: Custom Micrometer/observability metrics
+  - `websocket`: WebSocket configuration and handlers
+  - `graphql`: GraphQL schema, resolvers, and configuration
+  - `scheduler`: Scheduled tasks and cron jobs
+  - `common`: Shared types used within the feature
 
-## Layering & Dependency Rules
+### Layering & Dependency Rules
 - Enforce strict unidirectional flow: `Controller -> Service -> Repository`.
-- Never expose `@Entity` classes in Controller signatures; always map to/from DTOs.
-- Never inject a `Repository` directly into a `Controller`.
-- Keep business logic inside `@Service` classes, never in Controllers or Entities.
-- Use `@Transactional` only in Service layer methods, never in Controllers or Repositories.
-- 
+- **Never** inject a `Repository` directly into a `Controller`.
+- **Never** expose `@Entity` classes in Controller signatures; always map to/from DTO `record`s.
+- Keep all business logic inside `@Service` classes—never in Controllers or Entities.
+- Use `@Transactional` **only** in the Service layer (never in Controllers or Repositories).
+- Annotate Service classes with `@Transactional(readOnly = true)` by default, and override write methods with `@Transactional`.
 
-# Documentation
-- Use Javadoc for all public classes and methods.
-- Use meaningful class and method names that clearly convey their purpose.
-- Generate project and feature `README.md` files in the repository reference-documentation style: start with a concise
-  title and architecture summary, then include a `Decision: problem / alternatives / chosen approach` section, Mermaid
-  architecture or flow diagrams where the design has multiple components, and Markdown tables for layout, ports, and
-  configuration. Document prerequisites, exact local startup commands, end-to-end verification commands with expected
-  outcomes, tests, development without containers, deployment when applicable, and design notes/known gaps. Keep every
-  command runnable from the documented working directory and explain external-service, data-reset, and port-collision
-  behavior explicitly.
-- Use `@ApiOperation` and `@ApiResponse` annotations for Swagger documentation on all REST endpoints.
-- Use `@Schema` annotations for DTOs to provide clear API documentation.
-- Use `README.md` files in each feature package to explain the purpose and structure of that package.
-- In README.md files, include diagrams or flowcharts to illustrate complex workflows or relationships between 
-  components. use Mermaid.js.
-- Use `@Deprecated` annotation for any deprecated classes or methods, and provide a clear explanation in the Javadoc.
-- Use `CHANGELOG.md` to document all changes, enhancements, and bug fixes in the project.
+---
 
-## Coding Standards
-- Always use constructor injection (`private final` fields with `@RequiredArgsConstructor` or explicit constructors). Never use field `@Autowired`.
-- Annotate service classes with `@Transactional(readOnly = true)` and write methods with `@Transactional`.
-- Apply Jakarta Validation (`@Valid`, `@NotNull`, `@NotBlank`) on request DTOs.
+## 3. Coding, API & Database Standards
+
+### Dependency Injection, Types & Validation
+- Always use **constructor injection** (`private final` fields with `@RequiredArgsConstructor` or explicit constructors). Never use field `@Autowired`.
 - Always include the exact `package` declaration at the top of every generated file.
-- Use `record` classes for DTOs to ensure immutability and reduce boilerplate code.
-- Use `@Slf4j` for logging and avoid using `System.out.println()` or `e.printStackTrace()`. Ensure all log messages 
-  are meaningful and provide context and application flow can be traced easily.
-- ensure that all public methods have Javadoc comments explaining their purpose, parameters, and return values.
-- Use `Optional` for return types in service methods when a value may be absent, instead of returning `null`.
-- Use `@Transactional` on service methods that modify the database, and ensure that read-only methods are annotated with `@Transactional(readOnly = true)`.
-- Use `@ControllerAdvice` to handle exceptions globally and return meaningful error responses to clients.
-- Use `@RestController` for all REST endpoints and avoid using `@Controller` unless you are serving HTML views.
-- Use `@RequestMapping` at the class level to define a common base path for all endpoints in a controller.
-- Use `@GetMapping`, `@PostMapping`, `@PutMapping`, and `@DeleteMapping` for specific HTTP methods in controller methods.
-- Use `@PathVariable` and `@RequestParam` annotations to bind URL parameters to method parameters in controller methods.
-- Use `@RequestBody` annotation to bind request payloads to method parameters in controller methods.
-- Use `@ResponseStatus` annotation to specify the HTTP status code for successful responses in controller methods.
-- Use `@ExceptionHandler` methods in `@ControllerAdvice` classes to handle specific exceptions and return appropriate error responses.
-- Use `@Valid` annotation on request DTOs to trigger validation and return meaningful error responses for invalid requests.
-- Use `@Schema` annotations on DTO fields to provide clear API documentation and validation constraints.
-- Use `@ApiOperation` and `@ApiResponse` annotations on controller methods to provide clear API documentation for Swagger.
-- Use `@Slf4j` annotation on classes to enable logging and log meaningful messages at appropriate levels (INFO, DEBUG, ERROR).
+- Use Java 21 **`record`** classes for all request/response DTOs.
+- Use `Optional<T>` as the return type for service methods when a value may be absent—never return `null`.
+- Apply Jakarta Validation (`@Valid`, `@NotNull`, `@NotBlank`, `@Size`, `@Pattern`) on request DTOs and controller parameters.
+- Mark non-reassigned local variables as `final` where it improves clarity.
 
+### REST Controllers & Error Handling
+- Use `@RestController` with a class-level `@RequestMapping("/api/v1/...")`.
+- Use explicit HTTP mapping annotations (`@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`).
+- Bind parameters explicitly with `@PathVariable`, `@RequestParam`, and `@RequestBody`.
+- Specify HTTP status codes using `@ResponseStatus` (or `ResponseEntity` when returning dynamic headers).
+- Use a global `@RestControllerAdvice` with `@ExceptionHandler` methods returning a standardized `ErrorResponse` DTO (timestamp, status, error code, message, path, correlation ID).
 
-## Code formatting
-- Use a consistent code style and formatting across the project. Use an IDE formatter or a tool like Checkstyle or Spotless to enforce code style rules.
-- Use 4 spaces for indentation, and avoid using tabs.
-- Use a consistent naming convention for classes, methods, and variables (e.g., camelCase for methods and variables, PascalCase for classes).
-- Keep lines of code within 120 characters for better readability.
-- Use blank lines to separate logical blocks of code, and avoid excessive vertical whitespace.
-- Use meaningful variable names that clearly convey their purpose, and avoid using single-letter variable names except for loop counters or temporary variables.
-- Use `final` keyword for variables that are not intended to be reassigned, to improve code clarity and maintainability.
+### Logging & Observability
+- Use `@Slf4j` for logging. **Never** use `System.out.println()` or `e.printStackTrace()`.
+- Emit **structured JSON logs** containing `traceId`/`correlationId` and meaningful context at appropriate levels (`INFO`, `DEBUG`, `WARN`, `ERROR`).
+- Never log secrets, API keys, raw passwords, or unhashed PII.
 
-## Code Commit Guidelines
-- Use imperative mood in commit messages (e.g., "Add feature" instead of "Added feature").
-- Include a brief description of the change in the commit message.
-- .gitignore should be used to exclude files that are not relevant to the project (e.g., IDE files, build artifacts).
+### API Documentation (OpenAPI 3 / SpringDoc)
+- Use SpringDoc OpenAPI 3 annotations on all REST endpoints and DTOs:
+  - `@Operation`, `@ApiResponses`, `@ApiResponse` on controller methods.
+  - `@Schema` on DTO `record` components to document descriptions, examples, and constraints.
+
+### Database & Migrations
+- Use **Flyway** for all relational schema changes; never rely on `hibernate.ddl-auto=update`.
+- Keep all Flyway migration scripts versioned and immutable (`V1__init.sql`, `V2__...sql`).
+
+---
+
+## 4. Testing Standards
+- Mirror the package-by-feature structure under `src/test/java`.
+- Write unit tests for services and mappers (`*ServiceTest`, `*MapperTest`) and slice tests for controllers (`@WebMvcTest`).
+- Place cross-feature or external-system integration tests under an `integration` package (e.g., using Testcontainers or local service emulators).
+
+---
+
+## 5. Frontend Standards (When Applicable)
+- Organize by feature (`src/features/<feature>`) with typed API service layers.
+- Provide responsive components with explicit loading, empty, and error states.
+- Keep all API base URLs and configuration driven by environment variables (`.env`), never hardcoded.
+
+---
+
+## 6. Code Formatting & Style
+- Enforce consistent formatting via Spotless or Checkstyle.
+- Use **4 spaces** for indentation (never tabs).
+- Keep line length within **120 characters**.
+- Use `PascalCase` for classes/records, `camelCase` for methods/variables, and `UPPER_SNAKE_CASE` for constants.
+- Use descriptive variable names (avoid single-letter names except simple loop counters).
+- Separate logical blocks with a single blank line; avoid excessive vertical whitespace.
+
+---
+
+## 7. Repository Documentation & Javadoc
+- Write **Javadoc** for all public classes, interfaces, and methods explaining purpose, parameters, and return values.
+- Mark any deprecated classes or methods with `@Deprecated` and explain the replacement in Javadoc.
+- Maintain a root `CHANGELOG.md` tracking notable features, enhancements, and fixes.
+- Generate a root `README.md` and per-feature `README.md` files in reference-documentation style:
+  - Concise title and architecture summary.
+  - **Decision:** problem / alternatives / chosen approach.
+  - **Mermaid.js** architecture or flow diagrams for multi-component workflows.
+  - Markdown tables for repository layout, ports, and configuration/environment variables.
+  - Prerequisites, exact runnable local startup commands, end-to-end verification commands with expected outputs, test commands, development without containers, deployment notes, and known gaps.
+  - Explicitly document external-service dependencies, data-reset steps, and port-collision behavior.
+
+---
+
+## 8. Git & Security Hygiene
+- Use **imperative mood** in commit messages (e.g., `Add order creation endpoint`), with a brief description of the change.
+- Maintain a complete `.gitignore` excluding build artifacts, IDE files, `.env` secrets, and local infrastructure state.
+- Never commit hardcoded credentials, cloud keys, or plaintext secrets; always use environment variables and least-privilege roles.
+- Regularly rotate secrets and review access permissions to minimize security risks.
