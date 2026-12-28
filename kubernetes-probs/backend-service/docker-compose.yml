@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: kubernetes-probs-postgres
+    environment:
+      POSTGRES_DB: kubernetes_probes
+      POSTGRES_USER: kubernetes
+      POSTGRES_PASSWORD: kubernetes
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kubernetes -d kubernetes_probes"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    volumes:
+      - kubernetes-probes-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  kubernetes-probes-postgres-data:
+    driver: local
