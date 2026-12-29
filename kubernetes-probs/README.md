@@ -35,6 +35,56 @@ flowchart LR
 Spring Boot 4 enables Kubernetes probe health endpoints by default. The configuration sets
 `management.endpoint.health.probes.enabled: true` explicitly to preserve that intent.
 
+### Kafka and message queue readiness
+
+Kafka or another message queue can be treated as a readiness dependency by adding its verified health-contributor
+name to the readiness group. For example, after confirming that a contributor named `kafka` is available:
+
+```yaml
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db,simulatedDependency,kafka
+```
+
+The result is the same as for PostgreSQL: if Kafka is `DOWN`, the readiness endpoint reports `DOWN` with HTTP 503
+and Kubernetes removes the pod from Service traffic. Kafka should normally remain outside the liveness group;
+broker outages must not cause every application container to restart.
+
+Verify the actual contributor name because it depends on the messaging library and Spring Boot modules:
+
+```bash
+curl http://localhost:8080/actuator/health
+```
+
+If no suitable contributor is auto-configured, implement a custom Spring Boot 4 `HealthIndicator` named for the
+dependency, for example `@Component("kafka")`, and return `Health.up()` or `Health.down()` from a bounded broker
+metadata/admin check.
+
+Kafka and MQ health checks should follow these rules:
+
+- Use short client and metadata timeouts, for example 1–2 seconds, so a probe cannot consume its full request period.
+- Prefer a broker metadata or authenticated admin operation over a basic TCP check.
+- Do not create topics, send business messages, or consume messages from the health check.
+- Verify the same authentication and authorization configuration used by application traffic.
+- Avoid caching a healthy result longer than the broker failure detection window required by the service.
+- Keep the dependency in readiness only when the service cannot serve its expected workload without it. A service
+  that can safely degrade should report degraded behavior explicitly rather than incorrectly becoming unavailable.
+- Apply the same pattern to RabbitMQ, ActiveMQ, IBM MQ, or another broker by using its supported contributor or
+  implementing a broker-specific custom contributor.
+
+Multiple required dependencies can be combined in one group:
+
+```yaml
+readiness:
+  include: readinessState,db,kafka,rabbitmq,customMq
+```
+
+Adding the contributor name is not sufficient evidence that it works. Verify the configured health payload and
+HTTP status during both normal operation and an actual broker outage.
+
 ## Project layout
 
 | Path | Purpose |
