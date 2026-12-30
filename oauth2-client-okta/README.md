@@ -56,34 +56,13 @@ If the host port mapping changes, also update the Okta URIs, frontend BFF URL, B
 - Node.js 24 and npm for frontend development without containers.
 - An Okta developer account and a free developer organization.
 
-## Create the Okta Web Application
+Complete the identity provider configuration before starting Docker:
 
-1. Sign in to the Okta Admin Console.
-2. Open **Applications** and choose **Create App Integration**.
-3. Select **OIDC - OpenID Connect**, then **Web Application**.
-4. Use Authorization Code as the sign-in grant and enable refresh tokens.
-5. Set the sign-in redirect URI to:
-   `http://localhost:8080/login/oauth2/code/okta`
-6. Set the sign-out redirect URI to:
-   `http://localhost:5173`
-7. Set the trusted origin/base URI to:
-   `http://localhost:5173` and `http://localhost:8080` as required by the Okta console flow.
-8. Assign the integration to the test user/group.
-9. Confirm the authorization server supports `openid profile email offline_access`.
-10. Copy the issuer URI, client ID, and client secret into the root `.env` file.
+- [Okta setup prerequisite guide](./docs/06-okta-setup-guide.md)
 
-The application currently invalidates the local BFF session on logout. The registered Okta post-logout URI is
-included in setup so an Okta end-session logout can be added without changing the integration.
-
-Use an issuer matching the selected identity provider. For a standard Okta custom authorization server, it is
-typically:
-
-```text
-https://your-okta-domain/oauth2/default
-```
-
-Do not combine an Auth0 domain with the Okta `/oauth2/default` suffix. A provider mismatch causes
-`/.well-known/openid-configuration` discovery to return `404` and prevents the BFF from starting.
+The guide includes the required authorization server, OIDC web application, redirect URIs, trusted origins,
+refresh-token configuration, audience validation, preflight checklist, and Auth0 compatibility notes derived from
+the integration troubleshooting.
 
 ## Configuration
 
