@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'oauth2-client-okta-backend'
+
+include 'bff-service'
+include 'order-service'
