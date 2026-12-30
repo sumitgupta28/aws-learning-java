@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Build a runnable Java 21+ and Spring Boot 4.2.1 reference application that demonstrates all 23
+Build a runnable Java 25 and Spring Boot 4.2.1 reference application that demonstrates all 23
 Gang-of-Four design patterns in one cohesive order-processing flow. The system owns the `order`,
 `inventory`, and `payment` domains and supports checkout, retrieval, validation, payment compensation,
 and lifecycle transitions.

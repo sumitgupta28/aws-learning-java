@@ -165,6 +165,8 @@ You are a Principal Cloud & Backend Architect. Follow these instructions strictl
 - Mark any deprecated classes or methods with `@Deprecated` and explain the replacement in Javadoc.
 - Maintain a root `CHANGELOG.md` tracking notable features, enhancements, and fixes.
 - Generate a root `README.md` and per-feature `README.md` files in reference-documentation style:
+  - **Never create `README.md` or other Markdown documentation inside `src/main/java`, `src/test/java`, or any Java package directory.**
+  - Keep per-feature documentation under the project `docs/` directory (for example, `docs/features/order/README.md`).
   - Concise title and architecture summary.
   - **Decision:** problem / alternatives / chosen approach.
   - **Mermaid.js** architecture or flow diagrams for multi-component workflows.

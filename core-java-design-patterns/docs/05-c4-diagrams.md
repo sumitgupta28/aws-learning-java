@@ -39,7 +39,7 @@ flowchart TB
     user(["API Client<br/>[Person]<br/>Checks out and retrieves"])
 
     subgraph app["Order Pattern Platform [Software System]"]
-        api["Backend Service<br/>[Java 21 / Spring Boot]<br/>REST and domain workflow"]
+        api["Backend Service<br/>[Java 25 / Spring Boot]<br/>REST and domain workflow"]
         actuator["Actuator Endpoints<br/>[Spring Boot Actuator]<br/>Health and metrics"]
         store[("In-Memory Stores<br/>[Concurrent Maps]<br/>Orders and reservations")]
         cache[("Catalog Cache<br/>[Bounded In-Process Cache]<br/>Product specifications")]

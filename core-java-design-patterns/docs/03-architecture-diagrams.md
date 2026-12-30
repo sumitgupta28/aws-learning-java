@@ -38,7 +38,7 @@ flowchart TB
     GW["API Gateway<br/>[Managed Edge]<br/>TLS, auth, throttling"]
 
     subgraph Compute["Order Platform Runtime"]
-        APP["Backend Service<br/>[Spring Boot 4 / Java 21]<br/>Order workflow and patterns"]
+        APP["Backend Service<br/>[Spring Boot 4 / Java 25]<br/>Order workflow and patterns"]
         OBS["Observability Plane<br/>[Logs, Metrics, Traces]<br/>Operational telemetry"]
     end
 
